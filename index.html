@@ -1,0 +1,2418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Módulo Valles y Estrellas — Turnos y Punto de Venta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    // Configuración de paleta cálida (crema claro, terracota, verde azulado profundo y dorado suave)
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serifLogo: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+          },
+          colors: {
+            cream: {
+              50: '#fdfaf5',
+              100: '#f8f2e6',
+              200: '#efe4d0',
+            },
+            terracotta: {
+              50: '#fdf4f0',
+              100: '#fbe5dc',
+              200: '#f4c5b4',
+              600: '#c2593f',
+              700: '#a3452e',
+              800: '#853826',
+            },
+            tealDeep: {
+              700: '#165b63',
+              800: '#11474e',
+              900: '#0d373d',
+            },
+            goldSoft: {
+              100: '#fbf1d5',
+              300: '#e8c474',
+              500: '#c9973b',
+              600: '#a97b28',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #fdfaf5;
+      color: #0d373d;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f8f2e6;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbbba0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #a89678;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-cream-50 text-tealDeep-900 antialiased selection:bg-goldSoft-100 selection:text-tealDeep-900">
+
+  <!-- Encabezado principal de la tienda colaborativa -->
+  <header class="bg-cream-100/95 backdrop-blur-xs text-tealDeep-900 border-b border-cream-200 shadow-2xs sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Identidad de la tienda con logotipo Valles y Estrellas -->
+        <div class="flex items-center gap-3.5">
+          <div id="brand-header-logo" class="shrink-0"></div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-terracotta-700">
+                Módulo Colaborativo
+              </span>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-goldSoft-100 text-tealDeep-900 border border-goldSoft-300">
+                8 Marcas · AM / PM · Dic 2026 – Mar 2027
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-tealDeep-800/80 mt-0.5">
+              Turnos diarios equitativos (lun–dom) y punto de venta de tienda
+            </p>
+          </div>
+        </div>
+
+        <!-- Acciones de reporte dinámicas según pestaña activa (solo Excel y PDF) -->
+        <div id="header-report-actions" class="flex flex-wrap items-center gap-2"></div>
+      </div>
+
+      <!-- Barra de navegación por pestañas -->
+      <nav class="mt-4 flex flex-wrap gap-2 border-t border-cream-200 pt-3" aria-label="Secciones principales">
+        <button
+          id="tab-shifts"
+          type="button"
+          onclick="switchTab('shifts')"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-tealDeep-800 text-cream-50 shadow-2xs"
+        >
+          <svg class="w-4 h-4 text-goldSoft-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          Turnos y Calendario (AM / PM)
+        </button>
+
+        <button
+          id="tab-pos"
+          type="button"
+          onclick="switchTab('pos')"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-tealDeep-800 hover:bg-cream-200/70"
+        >
+          <svg class="w-4 h-4 text-terracotta-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+          </svg>
+          Punto de Venta y Ventas Diarias
+          <span id="header-sales-badge" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-goldSoft-100 text-tealDeep-900 border border-goldSoft-300 font-bold">
+            $0
+          </span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Notificación tipo toast no intrusiva -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- SECCIÓN 1: GESTIÓN DE PERIODO Y TURNOS EQUITATIVOS (TIPO CALENDARIO) -->
+    <!-- ===================================================================== -->
+    <section id="section-shifts" class="space-y-6 animate-fade-in">
+
+      <!-- Panel de Configuración del Ciclo (Mes 1: Dic 2026 a Mes 4: Mar 2027) -->
+      <div class="bg-white rounded-2xl border border-cream-200 shadow-2xs p-5 sm:p-6 space-y-5">
+        <!-- Accesos directos a los 4 meses del ciclo -->
+        <div>
+          <span class="block text-xs font-bold uppercase tracking-wider text-terracotta-700 mb-2">
+            Ciclo Programado (Mes 1 a Mes 4)
+          </span>
+          <div id="cycle-quick-months" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <!-- Poblado dinámicamente con Mes 1 (Dic 2026) a Mes 4 (Mar 2027) -->
+          </div>
+        </div>
+
+        <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-5 pt-4 border-t border-cream-200">
+          <!-- Rango de Fechas -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+            <div>
+              <label for="start-date" class="block text-xs font-bold uppercase tracking-wider text-tealDeep-800/75 mb-1.5">
+                Fecha de Inicio
+              </label>
+              <input
+                type="date"
+                id="start-date"
+                onchange="handleDateRangeChange()"
+                class="w-full rounded-xl border border-cream-200 bg-cream-50/70 px-3.5 py-2.5 text-sm font-medium text-tealDeep-900 focus:outline-none focus:ring-2 focus:ring-tealDeep-700 focus:bg-white transition"
+              />
+            </div>
+
+            <div>
+              <label for="end-date" class="block text-xs font-bold uppercase tracking-wider text-tealDeep-800/75 mb-1.5">
+                Fecha de Término
+              </label>
+              <input
+                type="date"
+                id="end-date"
+                onchange="handleDateRangeChange()"
+                class="w-full rounded-xl border border-cream-200 bg-cream-50/70 px-3.5 py-2.5 text-sm font-medium text-tealDeep-900 focus:outline-none focus:ring-2 focus:ring-tealDeep-700 focus:bg-white transition"
+              />
+            </div>
+
+            <div>
+              <span class="block text-xs font-bold uppercase tracking-wider text-tealDeep-800/75 mb-1.5">
+                Resumen del Periodo
+              </span>
+              <div class="h-[42px] rounded-xl bg-cream-100 border border-goldSoft-300 px-3.5 flex items-center justify-between text-xs sm:text-sm font-semibold text-tealDeep-900">
+                <span id="period-days-count">0 días</span>
+                <span id="period-slots-count" class="text-terracotta-700">0 turnos (AM/PM)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Botones de Acción de Turnos -->
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+            <button
+              type="button"
+              onclick="saveCurrentCycleToHistory(true)"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-tealDeep-900 bg-goldSoft-100 hover:bg-goldSoft-300/60 border border-goldSoft-300 transition cursor-pointer"
+            >
+              <svg class="w-4 h-4 text-terracotta-700" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+              </svg>
+              Guardar en Historial
+            </button>
+
+            <button
+              type="button"
+              onclick="generateBalancedShifts(true)"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-cream-50 bg-gradient-to-r from-terracotta-700 to-terracotta-600 hover:from-terracotta-800 hover:to-terracotta-700 shadow-2xs hover:shadow transition cursor-pointer"
+            >
+              <svg class="w-4 h-4 text-goldSoft-100" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Generar / Rebalancear Turnos
+            </button>
+          </div>
+        </div>
+
+        <!-- Reglas claras de operación -->
+        <div class="pt-4 border-t border-cream-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-tealDeep-800/80">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full bg-tealDeep-700"></span>
+            <span>
+              <strong>2 emprendedores diarios:</strong> 1 en <strong>Jornada AM</strong> y 1 en <strong>Jornada PM</strong>, de lunes a domingo, con reparto equitativo entre inicio y término.
+            </span>
+          </div>
+          <span class="text-tealDeep-800/60">Haz clic en cualquier turno AM o PM para editarlo manualmente.</span>
+        </div>
+      </div>
+
+      <!-- Contador / Resumen en Tiempo Real por Emprendedor -->
+      <div class="bg-white rounded-2xl border border-cream-200 shadow-2xs p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-tealDeep-900">
+              Equidad de Turnos por Emprendedor
+            </h2>
+            <p class="text-xs sm:text-sm text-tealDeep-800/75">
+              Conteo en tiempo real de jornadas AM, PM y total asignado dentro del periodo activo.
+            </p>
+          </div>
+          <div id="equity-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 self-start sm:self-auto">
+            Equilibrio óptimo
+          </div>
+        </div>
+
+        <div id="brand-equity-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+      </div>
+
+      <!-- Vista de Calendario Mensual / Semanal (Lunes a Domingo) -->
+      <div class="bg-white rounded-2xl border border-cream-200 shadow-2xs overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-cream-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-tealDeep-900 flex flex-wrap items-center gap-2">
+              Calendario de Turnos Diarios
+              <span id="calendar-range-label" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-cream-100 text-tealDeep-900 border border-cream-200"></span>
+            </h2>
+            <p class="text-xs sm:text-sm text-tealDeep-800/75 mt-0.5">
+              Organizado de lunes a domingo con asignación clara de mañana (AM) y tarde (PM).
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-cream-100 p-1 border border-cream-200">
+              <button
+                id="view-mode-month"
+                type="button"
+                onclick="setCalendarViewMode('month')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-tealDeep-800 text-cream-50 shadow-2xs"
+              >
+                Todo el Periodo
+              </button>
+              <button
+                id="view-mode-week"
+                type="button"
+                onclick="setCalendarViewMode('week')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-tealDeep-800 hover:bg-cream-200/60"
+              >
+                Vista Semanal
+              </button>
+            </div>
+
+            <div id="week-nav-controls" class="hidden items-center gap-1.5">
+              <button
+                type="button"
+                onclick="changeWeekOffset(-1)"
+                class="p-2 rounded-xl border border-cream-200 hover:bg-cream-100 text-tealDeep-900 transition cursor-pointer"
+                title="Semana anterior"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <span id="week-indicator" class="text-xs font-bold text-tealDeep-900 px-2">Semana 1</span>
+              <button
+                type="button"
+                onclick="changeWeekOffset(1)"
+                class="p-2 rounded-xl border border-cream-200 hover:bg-cream-100 text-tealDeep-900 transition cursor-pointer"
+                title="Semana siguiente"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cabecera Lunes a Domingo -->
+        <div class="hidden md:grid grid-cols-7 bg-cream-100/80 border-b border-cream-200 text-center">
+          <div class="py-3 text-xs font-extrabold uppercase tracking-wider text-tealDeep-800">Lunes</div>
+          <div class="py-3 text-xs font-extrabold uppercase tracking-wider text-tealDeep-800">Martes</div>
+          <div class="py-3 text-xs font-extrabold uppercase tracking-wider text-tealDeep-800">Miércoles</div>
+          <div class="py-3 text-xs font-extrabold uppercase tracking-wider text-tealDeep-800">Jueves</div>
+          <div class="py-3 text-xs font-extrabold uppercase tracking-wider text-tealDeep-800">Viernes</div>
+          <div class="py-3 text-xs font-extrabold uppercase tracking-wider text-terracotta-700 bg-terracotta-50/70">Sábado</div>
+          <div class="py-3 text-xs font-extrabold uppercase tracking-wider text-terracotta-700 bg-terracotta-50/70">Domingo</div>
+        </div>
+
+        <!-- Cuadrícula del calendario -->
+        <div id="calendar-grid" class="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-cream-200 bg-cream-50"></div>
+      </div>
+
+      <!-- Panel de Detalle del Día Seleccionado -->
+      <div class="bg-white rounded-2xl border border-cream-200 shadow-2xs p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-cream-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-terracotta-700">Detalle del Día Seleccionado</span>
+            <h3 id="detail-day-title" class="text-lg font-extrabold text-tealDeep-900 mt-0.5">—</h3>
+          </div>
+          <button
+            type="button"
+            onclick="goToPOSWithSelectedDate()"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-goldSoft-100 hover:bg-goldSoft-300/70 text-tealDeep-900 border border-goldSoft-300 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-terracotta-700" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Registrar Venta este Día
+          </button>
+        </div>
+
+        <div id="detail-day-content" class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Historial de Turnos Mensuales (Mes 1: Dic 2026 a Mes 4: Mar 2027) -->
+      <div class="bg-white rounded-2xl border border-cream-200 shadow-2xs p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-cream-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-tealDeep-700">Archivo Mensual</span>
+            <h2 class="text-base sm:text-lg font-extrabold text-tealDeep-900 mt-0.5">
+              Historial de Turnos Mensuales (Diciembre 2026 – Marzo 2027)
+            </h2>
+            <p class="text-xs sm:text-sm text-tealDeep-800/75 mt-0.5">
+              Consulta, carga o compara los meses del ciclo sin perder información.
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="saveCurrentCycleToHistory(true)"
+            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-tealDeep-800 hover:bg-tealDeep-900 text-cream-50 transition cursor-pointer self-start sm:self-auto"
+          >
+            <svg class="w-4 h-4 text-goldSoft-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Guardar Cambios en Historial
+          </button>
+        </div>
+
+        <div id="monthly-history-list" class="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+        <div id="history-comparison-panel" class="hidden mt-6 pt-5 border-t border-cream-200"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECCIÓN 2: REGISTRO DE VENTAS DIARIAS / PUNTO DE VENTA (POS)          -->
+    <!-- ===================================================================== -->
+    <section id="section-pos" class="hidden space-y-6 animate-fade-in">
+
+      <!-- KPIs Consolidados de Ventas -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-cream-200 shadow-2xs p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-tealDeep-800/75">Total General de Ventas</span>
+            <span class="w-8 h-8 rounded-xl bg-tealDeep-700/10 text-tealDeep-800 flex items-center justify-center font-bold text-sm">$</span>
+          </div>
+          <p id="kpi-total-sales" class="text-2xl sm:text-3xl font-extrabold text-tealDeep-900 mt-2">$0</p>
+          <p class="text-xs text-tealDeep-800/65 mt-1">Acumulado registrado en tienda</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-cream-200 shadow-2xs p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-tealDeep-800/75">Cantidad de Transacciones</span>
+            <span class="w-8 h-8 rounded-xl bg-terracotta-100 text-terracotta-700 flex items-center justify-center font-bold text-sm">#</span>
+          </div>
+          <p id="kpi-total-count" class="text-2xl sm:text-3xl font-extrabold text-tealDeep-900 mt-2">0</p>
+          <p class="text-xs text-tealDeep-800/65 mt-1">Ventas registradas en el sistema</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-cream-200 shadow-2xs p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-tealDeep-800/75">Ticket Promedio</span>
+            <span class="w-8 h-8 rounded-xl bg-goldSoft-100 text-tealDeep-900 flex items-center justify-center font-bold text-sm">~</span>
+          </div>
+          <p id="kpi-avg-ticket" class="text-2xl sm:text-3xl font-extrabold text-tealDeep-900 mt-2">$0</p>
+          <p class="text-xs text-tealDeep-800/65 mt-1">Promedio por operación registrada</p>
+        </div>
+      </div>
+
+      <!-- Formulario Rápido de Punto de Venta + Desglose por Marca -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Formulario POS (5 columnas en lg) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-cream-200 shadow-2xs p-5 sm:p-6 self-start">
+          <div class="mb-5">
+            <span class="text-xs font-bold uppercase tracking-wider text-terracotta-700">Caja / Punto de Venta</span>
+            <h2 class="text-lg font-extrabold text-tealDeep-900 mt-0.5">Registrar Nueva Venta</h2>
+            <p class="text-xs sm:text-sm text-tealDeep-800/75 mt-1">
+              Registra fecha, marca/emprendedor, producto y monto.
+            </p>
+          </div>
+
+          <form id="pos-sale-form" onsubmit="handleSaleSubmit(event)" class="space-y-4">
+            <div>
+              <label for="sale-date" class="block text-xs font-bold uppercase tracking-wider text-tealDeep-800/80 mb-1.5">
+                Fecha *
+              </label>
+              <input
+                type="date"
+                id="sale-date"
+                required
+                class="w-full rounded-xl border border-cream-200 bg-cream-50/70 px-3.5 py-2.5 text-sm font-medium text-tealDeep-900 focus:outline-none focus:ring-2 focus:ring-tealDeep-700 focus:bg-white transition"
+              />
+              <p id="sale-day-shifts-hint" class="text-xs text-tealDeep-800/70 mt-1.5"></p>
+            </div>
+
+            <div>
+              <label for="sale-brand" class="block text-xs font-bold uppercase tracking-wider text-tealDeep-800/80 mb-1.5">
+                Marca / Emprendedor *
+              </label>
+              <select
+                id="sale-brand"
+                required
+                class="w-full rounded-xl border border-cream-200 bg-cream-50/70 px-3.5 py-2.5 text-sm font-semibold text-tealDeep-900 focus:outline-none focus:ring-2 focus:ring-tealDeep-700 focus:bg-white transition cursor-pointer"
+              ></select>
+            </div>
+
+            <div>
+              <label for="sale-product" class="block text-xs font-bold uppercase tracking-wider text-tealDeep-800/80 mb-1.5">
+                Producto *
+              </label>
+              <input
+                type="text"
+                id="sale-product"
+                required
+                maxlength="120"
+                placeholder="Ej: Vela aromática lavanda, Collar artesanal..."
+                class="w-full rounded-xl border border-cream-200 bg-cream-50/70 px-3.5 py-2.5 text-sm text-tealDeep-900 placeholder:text-tealDeep-800/40 focus:outline-none focus:ring-2 focus:ring-tealDeep-700 focus:bg-white transition"
+              />
+            </div>
+
+            <div>
+              <label for="sale-amount" class="block text-xs font-bold uppercase tracking-wider text-tealDeep-800/80 mb-1.5">
+                Monto (CLP) *
+              </label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-tealDeep-800/50">$</span>
+                <input
+                  type="number"
+                  id="sale-amount"
+                  required
+                  min="1"
+                  step="1"
+                  placeholder="12000"
+                  class="w-full rounded-xl border border-cream-200 bg-cream-50/70 pl-8 pr-3.5 py-2.5 text-sm font-bold text-tealDeep-900 placeholder:text-tealDeep-800/40 focus:outline-none focus:ring-2 focus:ring-tealDeep-700 focus:bg-white transition"
+                />
+              </div>
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <button type="button" onclick="setQuickAmount(5000)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cream-100 hover:bg-cream-200 text-tealDeep-900 transition cursor-pointer">+$5.000</button>
+                <button type="button" onclick="setQuickAmount(10000)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cream-100 hover:bg-cream-200 text-tealDeep-900 transition cursor-pointer">+$10.000</button>
+                <button type="button" onclick="setQuickAmount(15000)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cream-100 hover:bg-cream-200 text-tealDeep-900 transition cursor-pointer">+$15.000</button>
+                <button type="button" onclick="setQuickAmount(25000)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cream-100 hover:bg-cream-200 text-tealDeep-900 transition cursor-pointer">+$25.000</button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-3 px-4 rounded-xl text-sm font-extrabold text-cream-50 bg-gradient-to-r from-tealDeep-800 to-tealDeep-700 hover:from-tealDeep-900 hover:to-tealDeep-800 shadow-2xs hover:shadow transition cursor-pointer flex items-center justify-center gap-2"
+            >
+              <svg class="w-4 h-4 text-goldSoft-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              Registrar Venta en Tienda
+            </button>
+          </form>
+        </div>
+
+        <!-- Consolidado por cada una de las 8 Marcas (7 columnas en lg) -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-cream-200 shadow-2xs p-5 sm:p-6">
+          <div class="mb-4">
+            <h2 class="text-base sm:text-lg font-bold text-tealDeep-900">
+              Consolidado por Emprendedor / Marca
+            </h2>
+            <p class="text-xs sm:text-sm text-tealDeep-800/75">
+              Monto acumulado y número de ventas para cada una de las 8 marcas.
+            </p>
+          </div>
+
+          <div id="brand-sales-breakdown" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+
+      <!-- Listado de Ventas Registradas con Filtros y Eliminación -->
+      <div class="bg-white rounded-2xl border border-cream-200 shadow-2xs overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-cream-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-tealDeep-900">
+              Ventas Diarias Registradas
+            </h2>
+            <p class="text-xs sm:text-sm text-tealDeep-800/75">
+              Filtra por fecha o marca y elimina registros erróneos si es necesario.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="flex items-center gap-1.5">
+              <label for="filter-sale-date" class="text-xs font-bold text-tealDeep-800/80">Fecha:</label>
+              <input
+                type="date"
+                id="filter-sale-date"
+                onchange="renderSalesList()"
+                class="rounded-xl border border-cream-200 bg-cream-50 px-3 py-1.5 text-xs font-semibold text-tealDeep-900 focus:outline-none focus:ring-2 focus:ring-tealDeep-700"
+              />
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <label for="filter-sale-brand" class="text-xs font-bold text-tealDeep-800/80">Marca:</label>
+              <select
+                id="filter-sale-brand"
+                onchange="renderSalesList()"
+                class="rounded-xl border border-cream-200 bg-cream-50 px-3 py-1.5 text-xs font-semibold text-tealDeep-900 focus:outline-none focus:ring-2 focus:ring-tealDeep-700 cursor-pointer"
+              >
+                <option value="ALL">Todas las marcas (8)</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onclick="clearSalesFilters()"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold bg-cream-100 hover:bg-cream-200 text-tealDeep-900 transition cursor-pointer"
+            >
+              Limpiar filtros
+            </button>
+          </div>
+        </div>
+
+        <div id="filtered-sales-summary" class="px-5 sm:px-6 py-2.5 bg-cream-100/70 border-b border-cream-200 text-xs font-semibold text-tealDeep-900 flex flex-wrap items-center justify-between gap-2"></div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-cream-200 text-left">
+            <thead class="bg-cream-50 text-xs font-extrabold uppercase tracking-wider text-tealDeep-800/75">
+              <tr>
+                <th class="px-5 py-3.5">Fecha</th>
+                <th class="px-5 py-3.5">Marca / Emprendedor</th>
+                <th class="px-5 py-3.5">Producto</th>
+                <th class="px-5 py-3.5 text-right">Monto</th>
+                <th class="px-5 py-3.5 text-center">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="sales-table-body" class="divide-y divide-cream-200/70 text-sm bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL PARA EDITAR / REASIGNAR TURNO AM O PM MANUALMENTE                 -->
+  <!-- ===================================================================== -->
+  <div id="edit-shift-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-tealDeep-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-cream-200 shadow-2xl max-w-md w-full p-6 animate-fade-in">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-cream-200">
+        <div>
+          <span id="modal-shift-badge" class="inline-block text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-goldSoft-100 text-tealDeep-900">
+            Jornada AM
+          </span>
+          <h3 id="modal-shift-title" class="text-lg font-extrabold text-tealDeep-900 mt-1">
+            Reasignar Turno
+          </h3>
+          <p id="modal-shift-date-label" class="text-xs text-tealDeep-800/70 mt-0.5"></p>
+        </div>
+        <button
+          type="button"
+          onclick="closeEditShiftModal()"
+          class="p-1.5 rounded-lg text-tealDeep-800/60 hover:text-tealDeep-900 hover:bg-cream-100 transition cursor-pointer"
+          aria-label="Cerrar ventana"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <div>
+          <label for="modal-brand-select" class="block text-xs font-bold uppercase tracking-wider text-tealDeep-800/80 mb-1.5">
+            Seleccionar Emprendedor / Marca
+          </label>
+          <select
+            id="modal-brand-select"
+            class="w-full rounded-xl border border-cream-200 bg-cream-50 px-3.5 py-2.5 text-sm font-semibold text-tealDeep-900 focus:outline-none focus:ring-2 focus:ring-tealDeep-700 cursor-pointer"
+          ></select>
+        </div>
+
+        <div class="rounded-xl bg-goldSoft-100/70 border border-goldSoft-300 p-3 text-xs text-tealDeep-900">
+          Al guardar, el contador de equidad, el historial mensual y el detalle del día se actualizarán automáticamente.
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            onclick="closeEditShiftModal()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-tealDeep-900 bg-cream-100 hover:bg-cream-200 transition cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onclick="saveManualShiftEdit()"
+            class="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold text-cream-50 bg-tealDeep-800 hover:bg-tealDeep-900 shadow-2xs transition cursor-pointer"
+          >
+            Guardar Cambio
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DE APLICACIÓN                                                  -->
+  <!-- ===================================================================== -->
+  <script>
+    // 1. Las 8 marcas / emprendedores de Módulo Valles y Estrellas
+    const BRANDS = [
+      {
+        id: 'groovy',
+        name: 'Groovy',
+        badgeBg: 'bg-terracotta-50',
+        badgeText: 'text-terracotta-800',
+        badgeBorder: 'border-terracotta-200',
+        dotColor: 'bg-terracotta-600',
+        accentHex: '#c2593f'
+      },
+      {
+        id: 'musa',
+        name: 'Musa',
+        badgeBg: 'bg-purple-50',
+        badgeText: 'text-purple-900',
+        badgeBorder: 'border-purple-200',
+        dotColor: 'bg-purple-600',
+        accentHex: '#9333ea'
+      },
+      {
+        id: 'koravelas',
+        name: 'Koravelas',
+        badgeBg: 'bg-goldSoft-100',
+        badgeText: 'text-tealDeep-900',
+        badgeBorder: 'border-goldSoft-300',
+        dotColor: 'bg-goldSoft-600',
+        accentHex: '#c9973b'
+      },
+      {
+        id: 'alsahue',
+        name: 'Alsahue',
+        badgeBg: 'bg-emerald-50',
+        badgeText: 'text-emerald-900',
+        badgeBorder: 'border-emerald-200',
+        dotColor: 'bg-emerald-600',
+        accentHex: '#059669'
+      },
+      {
+        id: 'nomada',
+        name: 'Nómada',
+        badgeBg: 'bg-tealDeep-700/10',
+        badgeText: 'text-tealDeep-900',
+        badgeBorder: 'border-tealDeep-700/25',
+        dotColor: 'bg-tealDeep-700',
+        accentHex: '#165b63'
+      },
+      {
+        id: 'origo',
+        name: 'Origo',
+        badgeBg: 'bg-cyan-50',
+        badgeText: 'text-cyan-900',
+        badgeBorder: 'border-cyan-200',
+        dotColor: 'bg-cyan-700',
+        accentHex: '#0e7490'
+      },
+      {
+        id: 'regalos-con-carino',
+        name: 'Regalos con Cariño',
+        badgeBg: 'bg-rose-50',
+        badgeText: 'text-rose-900',
+        badgeBorder: 'border-rose-200',
+        dotColor: 'bg-rose-600',
+        accentHex: '#e11d48'
+      },
+      {
+        id: 'initium',
+        name: 'Initium',
+        badgeBg: 'bg-amber-50',
+        badgeText: 'text-amber-950',
+        badgeBorder: 'border-amber-200',
+        dotColor: 'bg-amber-700',
+        accentHex: '#b45309'
+      }
+    ];
+
+    // Ciclo oficial de 4 meses: Mes 1 (Dic 2026) a Mes 4 (Mar 2027)
+    const CYCLE_MONTHS = [
+      { step: 1, title: 'Mes 1 · Diciembre 2026', shortLabel: 'Mes 1: Dic 2026', startDate: '2026-12-01', endDate: '2026-12-31' },
+      { step: 2, title: 'Mes 2 · Enero 2027', shortLabel: 'Mes 2: Ene 2027', startDate: '2027-01-01', endDate: '2027-01-31' },
+      { step: 3, title: 'Mes 3 · Febrero 2027', shortLabel: 'Mes 3: Feb 2027', startDate: '2027-02-01', endDate: '2027-02-28' },
+      { step: 4, title: 'Mes 4 · Marzo 2027', shortLabel: 'Mes 4: Mar 2027', startDate: '2027-03-01', endDate: '2027-03-31' }
+    ];
+
+    const STORAGE_KEY = 'modulo_valles_y_estrellas_dic26_mar27_v1';
+
+    // Logotipo Valles y Estrellas con tipografía serif y constelaciones en terracota, verde azulado y dorado suave
+    function buildLogoSVGString({ compact = false } = {}) {
+      if (compact) {
+        return `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 110" class="w-40 h-auto select-none" role="img" aria-label="Logo Valles y Estrellas">
+            <rect x="0" y="0" width="260" height="110" rx="14" fill="#fdfaf5" stroke="#efe4d0" stroke-width="2" />
+            <polygon points="24,18 26.4,23.2 32,23.9 27.9,27.8 29,33.4 24,30.6 19,33.4 20.1,27.8 16,23.9 21.6,23.2" fill="#c9973b" />
+            <polygon points="44,14 47.2,20.8 54.6,21.7 49.2,26.8 50.6,34.1 44,30.5 37.4,34.1 38.8,26.8 33.4,21.7 40.8,20.8" fill="#c2593f" />
+            <polygon points="43,39 44.6,42.4 48.3,42.9 45.6,45.5 46.3,49.2 43,47.4 39.7,49.2 40.4,45.5 37.7,42.9 41.4,42.4" fill="#c9973b" />
+            <text x="64" y="45" font-family="'Cormorant Garamond', Georgia, serif" font-size="33" font-weight="700" fill="#11474e">Valles y</text>
+            <text x="64" y="79" font-family="'Cormorant Garamond', Georgia, serif" font-size="33" font-weight="700" fill="#c2593f">Estrellas</text>
+            <polygon points="214,67 216,71.2 220.6,71.8 217.2,75 218.1,79.6 214,77.3 209.9,79.6 210.8,75 207.4,71.8 212,71.2" fill="#c9973b" />
+            <polygon points="201,85 202.8,88.8 206.9,89.3 203.9,92.2 204.7,96.3 201,94.3 197.3,96.3 198.1,92.2 195.1,89.3 199.2,88.8" fill="#165b63" />
+            <polygon points="227,85 228.8,88.8 232.9,89.3 229.9,92.2 230.7,96.3 227,94.3 223.3,96.3 224.1,92.2 221.1,89.3 225.2,88.8" fill="#c2593f" />
+          </svg>
+        `.trim();
+      }
+
+      return `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 96" class="w-40 sm:w-48 h-auto select-none" role="img" aria-label="Valles y Estrellas">
+          <polygon points="18,14 20.1,18.5 25,19.1 21.4,22.5 22.4,27.4 18,24.9 13.6,27.4 14.6,22.5 11,19.1 15.9,18.5" fill="#c9973b" />
+          <polygon points="37,11 40,17.2 46.8,18 41.8,22.7 43.1,29.5 37,26.2 30.9,29.5 32.2,22.7 27.2,18 34,17.2" fill="#c2593f" />
+          <polygon points="36,34 37.5,37.2 41,37.7 38.5,40.1 39.1,43.6 36,41.9 32.9,43.6 33.5,40.1 31,37.7 34.5,37.2" fill="#c9973b" />
+          <text x="54" y="40" font-family="'Cormorant Garamond', Georgia, serif" font-size="31" font-weight="700" fill="#11474e">Valles y</text>
+          <text x="54" y="71" font-family="'Cormorant Garamond', Georgia, serif" font-size="31" font-weight="700" fill="#c2593f">Estrellas</text>
+          <polygon points="188,58 189.8,61.8 194,62.3 191,65.2 191.8,69.3 188,67.2 184.2,69.3 185,65.2 182,62.3 186.2,61.8" fill="#c9973b" />
+          <polygon points="176,74 177.5,77.2 181,77.7 178.5,80.1 179.1,83.6 176,81.9 172.9,83.6 173.5,80.1 171,77.7 174.5,77.2" fill="#165b63" />
+          <polygon points="199,74 200.5,77.2 204,77.7 201.5,80.1 202.1,83.6 199,81.9 195.9,83.6 196.5,80.1 194,77.7 197.5,77.2" fill="#c2593f" />
+        </svg>
+      `.trim();
+    }
+
+    function renderLogoToDataURL(callback) {
+      try {
+        const svgMarkup = buildLogoSVGString({ compact: true });
+        const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 520;
+          canvas.height = 220;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          callback(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          callback(null);
+        };
+        img.src = url;
+      } catch (_) {
+        callback(null);
+      }
+    }
+
+    function renderHeaderLogo() {
+      const container = document.getElementById('brand-header-logo');
+      if (container) {
+        container.innerHTML = buildLogoSVGString({ compact: false });
+      }
+    }
+
+    function getBrandByName(name) {
+      return BRANDS.find(b => b.name === name) || BRANDS[0];
+    }
+
+    function formatCLP(amount) {
+      const num = Number(amount) || 0;
+      return new Intl.NumberFormat('es-CL', {
+        style: 'currency',
+        currency: 'CLP',
+        maximumFractionDigits: 0
+      }).format(num);
+    }
+
+    function toISODateLocal(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseISODateLocal(isoStr) {
+      if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return null;
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d, 12, 0, 0);
+    }
+
+    function formatDateLongES(isoStr) {
+      const dt = parseISODateLocal(isoStr);
+      if (!dt) return isoStr;
+      const formatted = dt.toLocaleDateString('es-CL', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+      return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    }
+
+    function formatDateShortES(isoStr) {
+      const dt = parseISODateLocal(isoStr);
+      if (!dt) return isoStr;
+      return dt.toLocaleDateString('es-CL', {
+        day: 'numeric',
+        month: 'short'
+      });
+    }
+
+    function formatMonthLabelES(isoStr) {
+      const dt = parseISODateLocal(isoStr);
+      if (!dt) return isoStr;
+      const label = dt.toLocaleDateString('es-CL', {
+        month: 'long',
+        year: 'numeric'
+      });
+      return label.charAt(0).toUpperCase() + label.slice(1);
+    }
+
+    function getDatesInRange(startDateStr, endDateStr) {
+      const start = parseISODateLocal(startDateStr);
+      const end = parseISODateLocal(endDateStr);
+      if (!start || !end || start > end) return [];
+
+      const list = [];
+      const cursor = new Date(start.getTime());
+      while (cursor <= end) {
+        list.push(toISODateLocal(cursor));
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      return list;
+    }
+
+    // Algoritmo equitativo de turnos AM y PM para las 8 marcas
+    function computeBalancedShiftsMap(datesList, shuffleTieBreaker = true) {
+      const shiftsByDate = {};
+      if (!datesList || datesList.length === 0) return shiftsByDate;
+
+      const stats = {};
+      BRANDS.forEach(b => {
+        stats[b.name] = {
+          total: 0,
+          am: 0,
+          pm: 0,
+          lastDateIndex: -10
+        };
+      });
+
+      const brandNames = BRANDS.map(b => b.name);
+
+      datesList.forEach((dateStr, idx) => {
+        const candidatesAM = brandNames.map(name => {
+          const st = stats[name];
+          const daysSinceLast = idx - st.lastDateIndex;
+          const consecutivePenalty = daysSinceLast === 1 ? 100 : (daysSinceLast === 2 ? 15 : 0);
+          const amImbalancePenalty = (st.am - st.pm) * 4;
+          const tieJitter = shuffleTieBreaker ? Math.random() * 0.85 : (brandNames.indexOf(name) * 0.05);
+
+          const score = st.total * 20 + st.am * 6 + consecutivePenalty + amImbalancePenalty + tieJitter;
+          return { name, score };
+        });
+
+        candidatesAM.sort((a, b) => a.score - b.score);
+        const chosenAM = candidatesAM[0].name;
+
+        stats[chosenAM].total += 1;
+        stats[chosenAM].am += 1;
+        stats[chosenAM].lastDateIndex = idx;
+
+        const candidatesPM = brandNames
+          .filter(name => name !== chosenAM)
+          .map(name => {
+            const st = stats[name];
+            const daysSinceLast = idx - st.lastDateIndex;
+            const consecutivePenalty = daysSinceLast === 1 ? 100 : (daysSinceLast === 2 ? 15 : 0);
+            const pmImbalancePenalty = (st.pm - st.am) * 4;
+            const tieJitter = shuffleTieBreaker ? Math.random() * 0.85 : (brandNames.indexOf(name) * 0.05);
+
+            const score = st.total * 20 + st.pm * 6 + consecutivePenalty + pmImbalancePenalty + tieJitter;
+            return { name, score };
+          });
+
+        candidatesPM.sort((a, b) => a.score - b.score);
+        const chosenPM = candidatesPM[0].name;
+
+        stats[chosenPM].total += 1;
+        stats[chosenPM].pm += 1;
+        stats[chosenPM].lastDateIndex = idx;
+
+        shiftsByDate[dateStr] = { am: chosenAM, pm: chosenPM };
+      });
+
+      return shiftsByDate;
+    }
+
+    function buildHistoryEntry(startDate, endDate, shiftsMap, customStepTitle = '') {
+      const dates = getDatesInRange(startDate, endDate);
+      const compactShifts = {};
+      dates.forEach(d => {
+        if (shiftsMap[d]) {
+          compactShifts[d] = { am: shiftsMap[d].am, pm: shiftsMap[d].pm };
+        }
+      });
+
+      const brandSummary = {};
+      BRANDS.forEach(b => {
+        brandSummary[b.name] = { am: 0, pm: 0, total: 0 };
+      });
+
+      dates.forEach(d => {
+        const s = compactShifts[d];
+        if (!s) return;
+        if (brandSummary[s.am]) {
+          brandSummary[s.am].am += 1;
+          brandSummary[s.am].total += 1;
+        }
+        if (brandSummary[s.pm]) {
+          brandSummary[s.pm].pm += 1;
+          brandSummary[s.pm].total += 1;
+        }
+      });
+
+      const baseLabel = `${formatMonthLabelES(startDate)} (${formatDateShortES(startDate)} – ${formatDateShortES(endDate)})`;
+      return {
+        id: `cycle_${startDate}_${endDate}`,
+        label: customStepTitle ? `${customStepTitle} (${formatDateShortES(startDate)} – ${formatDateShortES(endDate)})` : baseLabel,
+        startDate,
+        endDate,
+        daysCount: dates.length,
+        shifts: compactShifts,
+        brandSummary,
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function createInitialState() {
+      const allShifts = {};
+      const preloadedHistory = [];
+
+      CYCLE_MONTHS.forEach((mObj, idx) => {
+        const mDates = getDatesInRange(mObj.startDate, mObj.endDate);
+        const mShifts = computeBalancedShiftsMap(mDates, false);
+        Object.assign(allShifts, mShifts);
+        preloadedHistory.push(buildHistoryEntry(mObj.startDate, mObj.endDate, mShifts, mObj.title));
+        if (idx === 0) {
+          // Mes 1: Diciembre 2026 es el periodo activo inicial
+        }
+      });
+
+      const mes1 = CYCLE_MONTHS[0];
+      return {
+        startDate: mes1.startDate,
+        endDate: mes1.endDate,
+        shifts: allShifts,
+        monthlyHistory: preloadedHistory,
+        compareIds: [preloadedHistory[0].id, preloadedHistory[1].id],
+        showComparison: false,
+        sales: [],
+        selectedDate: mes1.startDate,
+        activeTab: 'shifts',
+        calendarViewMode: 'month',
+        weekOffset: 0
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const fresh = createInitialState();
+          saveState(fresh);
+          return fresh;
+        }
+        const parsed = JSON.parse(raw);
+        const fallback = createInitialState();
+
+        const startDate = parsed.startDate || fallback.startDate;
+        const endDate = parsed.endDate || fallback.endDate;
+        const dates = getDatesInRange(startDate, endDate);
+        const baseShifts = computeBalancedShiftsMap(dates, false);
+
+        const mergedShifts = { ...fallback.shifts, ...baseShifts };
+        if (parsed.shifts && typeof parsed.shifts === 'object') {
+          Object.keys(parsed.shifts).forEach(d => {
+            if (parsed.shifts[d] && parsed.shifts[d].am && parsed.shifts[d].pm) {
+              mergedShifts[d] = {
+                am: parsed.shifts[d].am,
+                pm: parsed.shifts[d].pm
+              };
+            }
+          });
+        }
+
+        const history = Array.isArray(parsed.monthlyHistory) && parsed.monthlyHistory.length > 0
+          ? parsed.monthlyHistory
+          : fallback.monthlyHistory;
+
+        const salesList = Array.isArray(parsed.sales) ? parsed.sales : [];
+        const selectedDate = (parsed.selectedDate && dates.includes(parsed.selectedDate))
+          ? parsed.selectedDate
+          : (dates[0] || startDate);
+
+        return {
+          startDate,
+          endDate,
+          shifts: mergedShifts,
+          monthlyHistory: history,
+          compareIds: Array.isArray(parsed.compareIds) ? parsed.compareIds : fallback.compareIds,
+          showComparison: Boolean(parsed.showComparison),
+          sales: salesList,
+          selectedDate,
+          activeTab: parsed.activeTab === 'pos' ? 'pos' : 'shifts',
+          calendarViewMode: parsed.calendarViewMode === 'week' ? 'week' : 'month',
+          weekOffset: Number.isInteger(parsed.weekOffset) ? parsed.weekOffset : 0
+        };
+      } catch (err) {
+        console.error('Error al cargar estado:', err);
+        return createInitialState();
+      }
+    }
+
+    function saveState(stateObj = appState) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateObj));
+      } catch (err) {
+        console.error('Error al guardar estado:', err);
+        showToast('No se pudo guardar automáticamente en el navegador.', 'error');
+      }
+    }
+
+    let appState = loadState();
+    let modalShiftContext = null;
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      const colorClass =
+        type === 'error'
+          ? 'bg-terracotta-800 text-cream-50 border-terracotta-700'
+          : type === 'warning'
+          ? 'bg-goldSoft-100 text-tealDeep-900 border-goldSoft-300'
+          : 'bg-tealDeep-900 text-cream-50 border-tealDeep-700';
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold animate-fade-in ${colorClass}`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-terracotta-100' : type === 'warning' ? 'bg-terracotta-600' : 'bg-goldSoft-300'} shrink-0"></span>
+        <span>${escapeHTML(message)}</span>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3000);
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Solo Excel y PDF en la cabecera
+    function renderHeaderReportActions(activeTab) {
+      const container = document.getElementById('header-report-actions');
+      if (!container) return;
+
+      if (activeTab === 'pos') {
+        container.innerHTML = `
+          <button
+            type="button"
+            onclick="exportSalesExcel()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-tealDeep-800 hover:bg-tealDeep-900 text-cream-50 border border-tealDeep-900 transition cursor-pointer shadow-2xs"
+          >
+            <svg class="w-4 h-4 text-goldSoft-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            Excel
+          </button>
+
+          <button
+            type="button"
+            onclick="exportSalesPDF()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-terracotta-700 hover:bg-terracotta-800 text-cream-50 border border-terracotta-800 transition cursor-pointer shadow-2xs"
+          >
+            <svg class="w-4 h-4 text-goldSoft-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            PDF
+          </button>
+        `;
+      } else {
+        container.innerHTML = `
+          <button
+            type="button"
+            onclick="exportShiftsExcel()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-tealDeep-800 hover:bg-tealDeep-900 text-cream-50 border border-tealDeep-900 transition cursor-pointer shadow-2xs"
+          >
+            <svg class="w-4 h-4 text-goldSoft-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            Excel
+          </button>
+
+          <button
+            type="button"
+            onclick="exportShiftsPDF()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-terracotta-700 hover:bg-terracotta-800 text-cream-50 border border-terracotta-800 transition cursor-pointer shadow-2xs"
+          >
+            <svg class="w-4 h-4 text-goldSoft-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            PDF
+          </button>
+        `;
+      }
+    }
+
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      saveState();
+      renderHeaderReportActions(tabName);
+
+      const sectionShifts = document.getElementById('section-shifts');
+      const sectionPOS = document.getElementById('section-pos');
+      const tabShiftsBtn = document.getElementById('tab-shifts');
+      const tabPOSBtn = document.getElementById('tab-pos');
+
+      if (tabName === 'pos') {
+        sectionShifts.classList.add('hidden');
+        sectionPOS.classList.remove('hidden');
+
+        tabPOSBtn.className = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-tealDeep-800 text-cream-50 shadow-2xs';
+        tabShiftsBtn.className = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-tealDeep-800 hover:bg-cream-200/70';
+
+        syncPOSFormDefaults();
+        renderSalesDashboard();
+      } else {
+        sectionPOS.classList.add('hidden');
+        sectionShifts.classList.remove('hidden');
+
+        tabShiftsBtn.className = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-tealDeep-800 text-cream-50 shadow-2xs';
+        tabPOSBtn.className = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-tealDeep-800 hover:bg-cream-200/70';
+
+        renderShiftsSection();
+      }
+    }
+
+    function goToPOSWithSelectedDate() {
+      if (appState.selectedDate) {
+        const saleDateInput = document.getElementById('sale-date');
+        if (saleDateInput) saleDateInput.value = appState.selectedDate;
+      }
+      switchTab('pos');
+      updateSaleDayShiftsHint();
+    }
+
+    function selectCycleMonth(startDate, endDate, titleLabel) {
+      appState.startDate = startDate;
+      appState.endDate = endDate;
+      appState.weekOffset = 0;
+
+      const dates = getDatesInRange(startDate, endDate);
+      if (!dates.includes(appState.selectedDate)) {
+        appState.selectedDate = dates[0] || startDate;
+      }
+
+      const balanced = computeBalancedShiftsMap(dates, false);
+      dates.forEach(d => {
+        if (!appState.shifts[d]) {
+          appState.shifts[d] = balanced[d];
+        }
+      });
+
+      saveCurrentCycleToHistory(false, titleLabel);
+      saveState();
+      renderShiftsSection();
+      showToast(`Mostrando ${titleLabel}.`, 'success');
+    }
+
+    function saveCurrentCycleToHistory(notify = false, customStepTitle = '') {
+      const dates = getDatesInRange(appState.startDate, appState.endDate);
+      if (dates.length === 0) return;
+
+      const matchedMonth = CYCLE_MONTHS.find(
+        m => m.startDate === appState.startDate && m.endDate === appState.endDate
+      );
+      const stepLabel = customStepTitle || (matchedMonth ? matchedMonth.title : '');
+
+      const entry = buildHistoryEntry(appState.startDate, appState.endDate, appState.shifts, stepLabel);
+      const existingIdx = appState.monthlyHistory.findIndex(h => h.id === entry.id);
+
+      if (existingIdx >= 0) {
+        appState.monthlyHistory[existingIdx] = entry;
+      } else {
+        appState.monthlyHistory.push(entry);
+      }
+
+      appState.monthlyHistory.sort((a, b) => a.startDate.localeCompare(b.startDate));
+      saveState();
+
+      if (notify) {
+        showToast(`"${entry.label}" guardado en el historial mensual.`, 'success');
+      }
+    }
+
+    function loadCycleFromHistory(cycleId) {
+      const found = appState.monthlyHistory.find(h => h.id === cycleId);
+      if (!found) {
+        showToast('No se encontró el ciclo mensual seleccionado.', 'error');
+        return;
+      }
+
+      appState.startDate = found.startDate;
+      appState.endDate = found.endDate;
+      appState.shifts = { ...appState.shifts, ...found.shifts };
+      appState.weekOffset = 0;
+
+      const dates = getDatesInRange(found.startDate, found.endDate);
+      if (!dates.includes(appState.selectedDate)) {
+        appState.selectedDate = dates[0] || found.startDate;
+      }
+
+      saveState();
+      renderShiftsSection();
+      showToast(`Cargado en calendario: ${found.label}.`, 'success');
+    }
+
+    function toggleCompareCycle(cycleId) {
+      const idx = appState.compareIds.indexOf(cycleId);
+      if (idx >= 0) {
+        appState.compareIds.splice(idx, 1);
+      } else {
+        if (appState.compareIds.length >= 2) {
+          appState.compareIds.shift();
+        }
+        appState.compareIds.push(cycleId);
+      }
+      if (appState.compareIds.length === 2) {
+        appState.showComparison = true;
+      }
+      saveState();
+      renderMonthlyHistory();
+    }
+
+    function toggleComparisonPanel() {
+      appState.showComparison = !appState.showComparison;
+      saveState();
+      renderMonthlyHistory();
+    }
+
+    function handleDateRangeChange() {
+      const startInput = document.getElementById('start-date');
+      const endInput = document.getElementById('end-date');
+
+      const newStart = startInput.value;
+      const newEnd = endInput.value;
+
+      const sDate = parseISODateLocal(newStart);
+      const eDate = parseISODateLocal(newEnd);
+
+      if (!sDate || !eDate) {
+        showToast('Selecciona fechas válidas de inicio y término.', 'error');
+        return;
+      }
+
+      if (sDate > eDate) {
+        showToast('La fecha de inicio no puede ser posterior a la fecha de término.', 'warning');
+        startInput.value = appState.startDate;
+        endInput.value = appState.endDate;
+        return;
+      }
+
+      appState.startDate = newStart;
+      appState.endDate = newEnd;
+      appState.weekOffset = 0;
+
+      const dates = getDatesInRange(newStart, newEnd);
+      if (!dates.includes(appState.selectedDate)) {
+        appState.selectedDate = dates[0] || newStart;
+      }
+
+      const balancedFallback = computeBalancedShiftsMap(dates, false);
+      dates.forEach(d => {
+        if (!appState.shifts[d] || !appState.shifts[d].am || !appState.shifts[d].pm) {
+          appState.shifts[d] = balancedFallback[d];
+        }
+      });
+
+      saveCurrentCycleToHistory(false);
+      saveState();
+      renderShiftsSection();
+      showToast('Periodo actualizado y guardado en el historial mensual.', 'success');
+    }
+
+    function generateBalancedShifts(notify = true) {
+      const dates = getDatesInRange(appState.startDate, appState.endDate);
+      if (dates.length === 0) {
+        showToast('Revisa el rango de fechas antes de generar turnos.', 'error');
+        return;
+      }
+
+      const regenerated = computeBalancedShiftsMap(dates, true);
+      appState.shifts = { ...appState.shifts, ...regenerated };
+      saveCurrentCycleToHistory(false);
+      saveState();
+      renderShiftsSection();
+      if (notify) {
+        showToast(`Turnos equitativos generados (${dates.length} días) y respaldados en historial.`, 'success');
+      }
+    }
+
+    function setCalendarViewMode(mode) {
+      appState.calendarViewMode = mode === 'week' ? 'week' : 'month';
+      appState.weekOffset = 0;
+      saveState();
+      renderCalendarGrid();
+    }
+
+    function changeWeekOffset(delta) {
+      const dates = getDatesInRange(appState.startDate, appState.endDate);
+      const totalWeeks = Math.max(1, Math.ceil(dates.length / 7));
+      const nextOffset = appState.weekOffset + delta;
+      if (nextOffset < 0 || nextOffset >= totalWeeks) return;
+      appState.weekOffset = nextOffset;
+      saveState();
+      renderCalendarGrid();
+    }
+
+    function selectCalendarDay(dateStr) {
+      appState.selectedDate = dateStr;
+      saveState();
+      renderCalendarGrid();
+      renderSelectedDayDetail();
+    }
+
+    function calculateBrandShiftStats(dates) {
+      const map = {};
+      BRANDS.forEach(b => {
+        map[b.name] = { brand: b, am: 0, pm: 0, total: 0 };
+      });
+
+      dates.forEach(d => {
+        const dayShift = appState.shifts[d];
+        if (!dayShift) return;
+        if (map[dayShift.am]) {
+          map[dayShift.am].am += 1;
+          map[dayShift.am].total += 1;
+        }
+        if (map[dayShift.pm]) {
+          map[dayShift.pm].pm += 1;
+          map[dayShift.pm].total += 1;
+        }
+      });
+
+      return BRANDS.map(b => map[b.name]);
+    }
+
+    function renderCycleQuickMonths() {
+      const container = document.getElementById('cycle-quick-months');
+      if (!container) return;
+
+      container.innerHTML = CYCLE_MONTHS.map(m => {
+        const isCurrent = appState.startDate === m.startDate && appState.endDate === m.endDate;
+        return `
+          <button
+            type="button"
+            onclick="selectCycleMonth('${m.startDate}', '${m.endDate}', '${escapeHTML(m.title)}')"
+            class="text-left rounded-xl border p-3 transition cursor-pointer ${
+              isCurrent
+                ? 'bg-tealDeep-800 text-cream-50 border-tealDeep-900 shadow-2xs'
+                : 'bg-cream-50 hover:bg-cream-100 text-tealDeep-900 border-cream-200'
+            }"
+          >
+            <div class="text-xs font-extrabold">${escapeHTML(m.title)}</div>
+            <div class="text-[11px] mt-0.5 ${isCurrent ? 'text-goldSoft-100' : 'text-tealDeep-800/70'}">
+              ${m.startDate} al ${m.endDate}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderShiftsSection() {
+      renderCycleQuickMonths();
+
+      const startInput = document.getElementById('start-date');
+      const endInput = document.getElementById('end-date');
+      if (startInput) startInput.value = appState.startDate;
+      if (endInput) endInput.value = appState.endDate;
+
+      const dates = getDatesInRange(appState.startDate, appState.endDate);
+      const daysCountEl = document.getElementById('period-days-count');
+      const slotsCountEl = document.getElementById('period-slots-count');
+      const rangeLabelEl = document.getElementById('calendar-range-label');
+
+      if (daysCountEl) daysCountEl.textContent = `${dates.length} ${dates.length === 1 ? 'día' : 'días'}`;
+      if (slotsCountEl) slotsCountEl.textContent = `${dates.length * 2} turnos (AM/PM)`;
+      if (rangeLabelEl) {
+        rangeLabelEl.textContent = `${formatDateShortES(appState.startDate)} — ${formatDateShortES(appState.endDate)}`;
+      }
+
+      renderBrandEquityGrid(dates);
+      renderCalendarGrid(dates);
+      renderSelectedDayDetail();
+      renderMonthlyHistory();
+    }
+
+    function renderBrandEquityGrid(dates) {
+      const grid = document.getElementById('brand-equity-grid');
+      const statusBadge = document.getElementById('equity-status-badge');
+      if (!grid) return;
+
+      const statsList = calculateBrandShiftStats(dates);
+      const totals = statsList.map(s => s.total);
+      const minTotal = Math.min(...totals);
+      const maxTotal = Math.max(...totals);
+      const diff = maxTotal - minTotal;
+
+      if (statusBadge) {
+        if (dates.length === 0) {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-cream-100 text-tealDeep-800 border border-cream-200 self-start sm:self-auto';
+          statusBadge.textContent = 'Sin días en rango';
+        } else if (diff <= 1) {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 self-start sm:self-auto';
+          statusBadge.textContent = `Distribución equitativa (brecha máx: ${diff})`;
+        } else {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-goldSoft-100 text-tealDeep-900 border border-goldSoft-300 self-start sm:self-auto';
+          statusBadge.textContent = `Diferencia de ${diff} turnos entre marcas`;
+        }
+      }
+
+      const maxBarVal = Math.max(1, maxTotal);
+
+      grid.innerHTML = statsList.map(item => {
+        const pct = Math.round((item.total / maxBarVal) * 100);
+        return `
+          <div class="rounded-xl border border-cream-200 bg-cream-50/60 hover:bg-white p-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs font-extrabold border ${item.brand.badgeBg} ${item.brand.badgeText} ${item.brand.badgeBorder}">
+                <span class="w-2 h-2 rounded-full ${item.brand.dotColor}"></span>
+                ${escapeHTML(item.brand.name)}
+              </span>
+              <span class="text-base font-extrabold text-tealDeep-900">
+                ${item.total} <span class="text-xs font-semibold text-tealDeep-800/70">turnos</span>
+              </span>
+            </div>
+
+            <div class="mt-3 flex items-center justify-between text-xs font-semibold text-tealDeep-900">
+              <span class="inline-flex items-center gap-1 bg-goldSoft-100 text-tealDeep-900 px-2 py-0.5 rounded-md border border-goldSoft-300/70">
+                AM: <strong>${item.am}</strong>
+              </span>
+              <span class="inline-flex items-center gap-1 bg-tealDeep-700/10 text-tealDeep-900 px-2 py-0.5 rounded-md border border-tealDeep-700/20">
+                PM: <strong>${item.pm}</strong>
+              </span>
+            </div>
+
+            <div class="mt-2.5 h-1.5 w-full rounded-full bg-cream-200 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background-color: ${item.brand.accentHex};"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCalendarGrid(dates = getDatesInRange(appState.startDate, appState.endDate)) {
+      const grid = document.getElementById('calendar-grid');
+      const monthBtn = document.getElementById('view-mode-month');
+      const weekBtn = document.getElementById('view-mode-week');
+      const weekControls = document.getElementById('week-nav-controls');
+      const weekIndicator = document.getElementById('week-indicator');
+
+      if (!grid) return;
+
+      if (appState.calendarViewMode === 'week') {
+        weekBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-tealDeep-800 text-cream-50 shadow-2xs';
+        monthBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-tealDeep-800 hover:bg-cream-200/60';
+        weekControls.classList.remove('hidden');
+        weekControls.classList.add('flex');
+      } else {
+        monthBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-tealDeep-800 text-cream-50 shadow-2xs';
+        weekBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-tealDeep-800 hover:bg-cream-200/60';
+        weekControls.classList.add('hidden');
+        weekControls.classList.remove('flex');
+      }
+
+      if (dates.length === 0) {
+        grid.className = 'p-8 text-center text-sm text-tealDeep-800/70 bg-white';
+        grid.innerHTML = 'No hay días válidos en el rango seleccionado.';
+        return;
+      }
+
+      grid.className = 'grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-cream-200 bg-cream-50';
+
+      const todayISO = toISODateLocal(new Date());
+      const cells = [];
+
+      if (appState.calendarViewMode === 'week') {
+        const totalWeeks = Math.max(1, Math.ceil(dates.length / 7));
+        if (appState.weekOffset >= totalWeeks) appState.weekOffset = totalWeeks - 1;
+        if (appState.weekOffset < 0) appState.weekOffset = 0;
+
+        if (weekIndicator) {
+          weekIndicator.textContent = `Semana ${appState.weekOffset + 1} de ${totalWeeks}`;
+        }
+
+        const startIdx = appState.weekOffset * 7;
+        const weekDates = dates.slice(startIdx, startIdx + 7);
+        weekDates.forEach(d => cells.push({ type: 'day', dateStr: d }));
+      } else {
+        const firstDateObj = parseISODateLocal(dates[0]);
+        const mondayIndex = (firstDateObj.getDay() + 6) % 7;
+
+        for (let i = 0; i < mondayIndex; i++) {
+          cells.push({ type: 'empty' });
+        }
+        dates.forEach(d => cells.push({ type: 'day', dateStr: d }));
+
+        while (cells.length % 7 !== 0) {
+          cells.push({ type: 'empty' });
+        }
+      }
+
+      const dayNamesShort = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+      grid.innerHTML = cells.map(cell => {
+        if (cell.type === 'empty') {
+          return `<div class="hidden md:block min-h-[156px] bg-cream-100/50"></div>`;
+        }
+
+        const { dateStr } = cell;
+        const dt = parseISODateLocal(dateStr);
+        const dayNum = dt.getDate();
+        const weekdayShort = dayNamesShort[dt.getDay()];
+        const isToday = dateStr === todayISO;
+        const isSelected = dateStr === appState.selectedDate;
+        const dayShift = appState.shifts[dateStr] || { am: BRANDS[0].name, pm: BRANDS[1].name };
+
+        const amBrand = getBrandByName(dayShift.am);
+        const pmBrand = getBrandByName(dayShift.pm);
+
+        const daySales = appState.sales.filter(s => s.date === dateStr);
+        const daySalesTotal = daySales.reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+
+        const ringClass = isSelected
+          ? 'ring-2 ring-inset ring-tealDeep-700 bg-cream-100/70'
+          : 'bg-white hover:bg-cream-50';
+
+        return `
+          <div
+            onclick="selectCalendarDay('${dateStr}')"
+            class="min-h-[156px] p-3 flex flex-col justify-between transition cursor-pointer ${ringClass}"
+          >
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-2.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="md:hidden text-xs font-bold uppercase text-tealDeep-800/60">${weekdayShort}</span>
+                  <span class="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold ${
+                    isToday
+                      ? 'bg-terracotta-700 text-cream-50 shadow-2xs'
+                      : isSelected
+                      ? 'bg-tealDeep-800 text-cream-50'
+                      : 'text-tealDeep-900'
+                  }">
+                    ${dayNum}
+                  </span>
+                  <span class="text-[11px] font-medium text-tealDeep-800/55">${formatDateShortES(dateStr).split(' ')[1] || ''}</span>
+                </div>
+
+                ${daySalesTotal > 0 ? `
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    ${formatCLP(daySalesTotal)}
+                  </span>
+                ` : ''}
+              </div>
+
+              <div class="space-y-1.5">
+                <button
+                  type="button"
+                  onclick="event.stopPropagation(); openEditShiftModal('${dateStr}', 'am')"
+                  class="w-full text-left group rounded-xl border p-1.5 transition cursor-pointer ${amBrand.badgeBg} ${amBrand.badgeBorder} hover:brightness-95"
+                  title="Clic para reasignar Jornada AM"
+                >
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-black uppercase tracking-wider opacity-80 ${amBrand.badgeText}">AM</span>
+                    <svg class="w-3 h-3 opacity-0 group-hover:opacity-75 transition ${amBrand.badgeText}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </div>
+                  <div class="text-xs font-bold truncate ${amBrand.badgeText}">
+                    ${escapeHTML(amBrand.name)}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onclick="event.stopPropagation(); openEditShiftModal('${dateStr}', 'pm')"
+                  class="w-full text-left group rounded-xl border p-1.5 transition cursor-pointer ${pmBrand.badgeBg} ${pmBrand.badgeBorder} hover:brightness-95"
+                  title="Clic para reasignar Jornada PM"
+                >
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-black uppercase tracking-wider opacity-80 ${pmBrand.badgeText}">PM</span>
+                    <svg class="w-3 h-3 opacity-0 group-hover:opacity-75 transition ${pmBrand.badgeText}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </div>
+                  <div class="text-xs font-bold truncate ${pmBrand.badgeText}">
+                    ${escapeHTML(pmBrand.name)}
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSelectedDayDetail() {
+      const titleEl = document.getElementById('detail-day-title');
+      const contentEl = document.getElementById('detail-day-content');
+      if (!titleEl || !contentEl) return;
+
+      const dateStr = appState.selectedDate || appState.startDate;
+      titleEl.textContent = formatDateLongES(dateStr);
+
+      const dayShift = appState.shifts[dateStr] || { am: BRANDS[0].name, pm: BRANDS[1].name };
+      const amBrand = getBrandByName(dayShift.am);
+      const pmBrand = getBrandByName(dayShift.pm);
+      const daySales = appState.sales.filter(s => s.date === dateStr);
+      const daySalesTotal = daySales.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+
+      contentEl.innerHTML = `
+        <div class="rounded-xl border border-goldSoft-300 bg-goldSoft-100/45 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-tealDeep-900">Jornada AM (Mañana)</span>
+              <button
+                type="button"
+                onclick="openEditShiftModal('${dateStr}', 'am')"
+                class="text-xs font-bold text-terracotta-700 hover:underline cursor-pointer"
+              >
+                Cambiar
+              </button>
+            </div>
+            <div class="mt-2.5">
+              <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-extrabold border ${amBrand.badgeBg} ${amBrand.badgeText} ${amBrand.badgeBorder}">
+                <span class="w-2.5 h-2.5 rounded-full ${amBrand.dotColor}"></span>
+                ${escapeHTML(amBrand.name)}
+              </span>
+            </div>
+          </div>
+          <p class="text-xs text-tealDeep-800/75 mt-3">Emprendedor asignado al bloque matutino.</p>
+        </div>
+
+        <div class="rounded-xl border border-tealDeep-700/25 bg-tealDeep-700/5 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-tealDeep-900">Jornada PM (Tarde)</span>
+              <button
+                type="button"
+                onclick="openEditShiftModal('${dateStr}', 'pm')"
+                class="text-xs font-bold text-terracotta-700 hover:underline cursor-pointer"
+              >
+                Cambiar
+              </button>
+            </div>
+            <div class="mt-2.5">
+              <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-extrabold border ${pmBrand.badgeBg} ${pmBrand.badgeText} ${pmBrand.badgeBorder}">
+                <span class="w-2.5 h-2.5 rounded-full ${pmBrand.dotColor}"></span>
+                ${escapeHTML(pmBrand.name)}
+              </span>
+            </div>
+          </div>
+          <p class="text-xs text-tealDeep-800/75 mt-3">Emprendedor asignado al bloque vespertino.</p>
+        </div>
+
+        <div class="rounded-xl border border-cream-200 bg-cream-50 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-tealDeep-800">Ventas del Día</span>
+              <span class="text-sm font-extrabold text-tealDeep-900">${formatCLP(daySalesTotal)}</span>
+            </div>
+            ${
+              daySales.length === 0
+                ? `<p class="text-xs text-tealDeep-800/70 mt-3">Aún no hay ventas registradas para esta fecha.</p>`
+                : `
+                  <ul class="mt-2.5 space-y-1.5 max-h-28 overflow-y-auto pr-1">
+                    ${daySales.map(s => `
+                      <li class="flex items-center justify-between text-xs bg-white rounded-lg px-2.5 py-1.5 border border-cream-200">
+                        <span class="truncate font-medium text-tealDeep-900">
+                          <strong>${escapeHTML(s.brand)}</strong> · ${escapeHTML(s.product)}
+                        </span>
+                        <span class="font-bold text-tealDeep-900 ml-2 shrink-0">${formatCLP(s.amount)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                `
+            }
+          </div>
+          <p class="text-[11px] text-tealDeep-800/60 mt-2">${daySales.length} ${daySales.length === 1 ? 'operación' : 'operaciones'} en esta fecha.</p>
+        </div>
+      `;
+    }
+
+    function renderMonthlyHistory() {
+      const listEl = document.getElementById('monthly-history-list');
+      const compPanel = document.getElementById('history-comparison-panel');
+      if (!listEl) return;
+
+      const activeCycleId = `cycle_${appState.startDate}_${appState.endDate}`;
+
+      listEl.innerHTML = appState.monthlyHistory.map(cycle => {
+        const isActive = cycle.id === activeCycleId;
+        const isCompared = appState.compareIds.includes(cycle.id);
+        const totalSlots = cycle.daysCount * 2;
+
+        return `
+          <div class="rounded-xl border p-4 flex flex-col justify-between transition ${
+            isActive
+              ? 'border-tealDeep-700 bg-cream-100/70 shadow-2xs'
+              : 'border-cream-200 bg-cream-50/50 hover:bg-white'
+          }">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-block text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                    isActive
+                      ? 'bg-tealDeep-800 text-cream-50'
+                      : 'bg-cream-200 text-tealDeep-900'
+                  }">
+                    ${isActive ? 'Mes Activo' : 'Guardado'}
+                  </span>
+                  <h3 class="text-sm font-extrabold text-tealDeep-900 mt-1.5">
+                    ${escapeHTML(cycle.label)}
+                  </h3>
+                </div>
+              </div>
+
+              <div class="mt-3 flex items-center gap-3 text-xs font-semibold text-tealDeep-800/80">
+                <span>${cycle.daysCount} días</span>
+                <span>·</span>
+                <span>${totalSlots} turnos (AM/PM)</span>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-cream-200 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onclick="loadCycleFromHistory('${escapeHTML(cycle.id)}')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold bg-tealDeep-800 hover:bg-tealDeep-900 text-cream-50 transition cursor-pointer"
+              >
+                Cargar Mes
+              </button>
+
+              <button
+                type="button"
+                onclick="toggleCompareCycle('${escapeHTML(cycle.id)}')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                  isCompared
+                    ? 'bg-terracotta-700 text-cream-50 border-terracotta-700'
+                    : 'bg-white text-tealDeep-900 border-cream-200 hover:bg-cream-100'
+                }"
+              >
+                ${isCompared ? 'Comparando' : 'Comparar'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (compPanel) {
+        if (appState.monthlyHistory.length < 2) {
+          compPanel.classList.add('hidden');
+          compPanel.innerHTML = '';
+          return;
+        }
+
+        const c1 = appState.monthlyHistory.find(h => h.id === appState.compareIds[0]) || appState.monthlyHistory[0];
+        const c2 = appState.monthlyHistory.find(h => h.id === appState.compareIds[1]) || appState.monthlyHistory[1];
+
+        compPanel.classList.remove('hidden');
+
+        if (!appState.showComparison) {
+          compPanel.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-tealDeep-800">
+                Comparativa lista entre <strong>${escapeHTML(c1.label)}</strong> y <strong>${escapeHTML(c2.label)}</strong>
+              </span>
+              <button
+                type="button"
+                onclick="toggleComparisonPanel()"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cream-100 hover:bg-cream-200 text-tealDeep-900 border border-cream-200 transition cursor-pointer"
+              >
+                Mostrar Comparativa
+              </button>
+            </div>
+          `;
+          return;
+        }
+
+        compPanel.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div>
+              <h4 class="text-sm font-extrabold text-tealDeep-900">
+                Comparativa Mensual de Turnos por Emprendedor
+              </h4>
+              <p class="text-xs text-tealDeep-800/75">
+                <strong>A:</strong> ${escapeHTML(c1.label)} · <strong>B:</strong> ${escapeHTML(c2.label)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="toggleComparisonPanel()"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cream-100 hover:bg-cream-200 text-tealDeep-900 transition cursor-pointer self-start sm:self-auto"
+            >
+              Ocultar Comparativa
+            </button>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-cream-200">
+            <table class="min-w-full divide-y divide-cream-200 text-xs text-left">
+              <thead class="bg-cream-100 text-tealDeep-900 font-extrabold">
+                <tr>
+                  <th class="px-4 py-2.5">Marca / Emprendedor</th>
+                  <th class="px-4 py-2.5 text-center">Mes A (AM / PM / Total)</th>
+                  <th class="px-4 py-2.5 text-center">Mes B (AM / PM / Total)</th>
+                  <th class="px-4 py-2.5 text-right">Variación Total</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-cream-200/70 bg-white">
+                ${BRANDS.map(b => {
+                  const sA = c1.brandSummary?.[b.name] || { am: 0, pm: 0, total: 0 };
+                  const sB = c2.brandSummary?.[b.name] || { am: 0, pm: 0, total: 0 };
+                  const diff = sB.total - sA.total;
+                  const diffStr = diff > 0 ? `+${diff}` : String(diff);
+
+                  return `
+                    <tr>
+                      <td class="px-4 py-2.5 font-bold text-tealDeep-900">${escapeHTML(b.name)}</td>
+                      <td class="px-4 py-2.5 text-center font-medium text-tealDeep-800">
+                        ${sA.am} AM · ${sA.pm} PM · <strong>${sA.total}</strong>
+                      </td>
+                      <td class="px-4 py-2.5 text-center font-medium text-tealDeep-800">
+                        ${sB.am} AM · ${sB.pm} PM · <strong>${sB.total}</strong>
+                      </td>
+                      <td class="px-4 py-2.5 text-right font-extrabold ${
+                        diff > 0 ? 'text-emerald-700' : diff < 0 ? 'text-terracotta-700' : 'text-tealDeep-800/70'
+                      }">
+                        ${diffStr}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    function openEditShiftModal(dateStr, period) {
+      const dayShift = appState.shifts[dateStr] || { am: BRANDS[0].name, pm: BRANDS[1].name };
+      modalShiftContext = { dateStr, period };
+
+      const modal = document.getElementById('edit-shift-modal');
+      const badge = document.getElementById('modal-shift-badge');
+      const title = document.getElementById('modal-shift-title');
+      const dateLabel = document.getElementById('modal-shift-date-label');
+      const select = document.getElementById('modal-brand-select');
+
+      const isAM = period === 'am';
+      badge.textContent = isAM ? 'Jornada AM' : 'Jornada PM';
+      badge.className = isAM
+        ? 'inline-block text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-goldSoft-100 text-tealDeep-900 border border-goldSoft-300'
+        : 'inline-block text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-tealDeep-700/15 text-tealDeep-900';
+
+      title.textContent = isAM ? 'Editar Turno de Mañana (AM)' : 'Editar Turno de Tarde (PM)';
+      dateLabel.textContent = formatDateLongES(dateStr);
+
+      select.innerHTML = BRANDS.map(b => `
+        <option value="${escapeHTML(b.name)}">${escapeHTML(b.name)}</option>
+      `).join('');
+
+      select.value = isAM ? dayShift.am : dayShift.pm;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditShiftModal() {
+      const modal = document.getElementById('edit-shift-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      modalShiftContext = null;
+    }
+
+    function saveManualShiftEdit() {
+      if (!modalShiftContext) return;
+      const { dateStr, period } = modalShiftContext;
+      const select = document.getElementById('modal-brand-select');
+      const selectedBrand = select.value;
+
+      if (!appState.shifts[dateStr]) {
+        appState.shifts[dateStr] = { am: BRANDS[0].name, pm: BRANDS[1].name };
+      }
+
+      const otherPeriod = period === 'am' ? 'pm' : 'am';
+      if (appState.shifts[dateStr][otherPeriod] === selectedBrand) {
+        showToast(`${selectedBrand} ya está asignado en la otra jornada de este mismo día.`, 'warning');
+      }
+
+      appState.shifts[dateStr][period] = selectedBrand;
+      appState.selectedDate = dateStr;
+      saveCurrentCycleToHistory(false);
+      saveState();
+      closeEditShiftModal();
+      renderShiftsSection();
+      showToast(`Turno ${period.toUpperCase()} del ${formatDateShortES(dateStr)} asignado a ${selectedBrand}.`, 'success');
+    }
+
+    function populateBrandSelectors() {
+      const saleBrandSelect = document.getElementById('sale-brand');
+      const filterBrandSelect = document.getElementById('filter-sale-brand');
+
+      if (saleBrandSelect) {
+        saleBrandSelect.innerHTML = BRANDS.map(b => `
+          <option value="${escapeHTML(b.name)}">${escapeHTML(b.name)}</option>
+        `).join('');
+      }
+
+      if (filterBrandSelect) {
+        filterBrandSelect.innerHTML = `
+          <option value="ALL">Todas las marcas (8)</option>
+          ${BRANDS.map(b => `<option value="${escapeHTML(b.name)}">${escapeHTML(b.name)}</option>`).join('')}
+        `;
+      }
+    }
+
+    function syncPOSFormDefaults() {
+      const saleDateInput = document.getElementById('sale-date');
+      if (saleDateInput && !saleDateInput.value) {
+        saleDateInput.value = appState.selectedDate || appState.startDate;
+      }
+      updateSaleDayShiftsHint();
+    }
+
+    function updateSaleDayShiftsHint() {
+      const saleDateInput = document.getElementById('sale-date');
+      const hintEl = document.getElementById('sale-day-shifts-hint');
+      if (!saleDateInput || !hintEl) return;
+
+      const dStr = saleDateInput.value;
+      const shiftInfo = appState.shifts[dStr];
+      if (shiftInfo) {
+        hintEl.innerHTML = `Turnos de ese día: <strong>AM:</strong> ${escapeHTML(shiftInfo.am)} · <strong>PM:</strong> ${escapeHTML(shiftInfo.pm)}`;
+      } else {
+        hintEl.textContent = 'Fecha fuera del rango del calendario actual (se registrará igual en ventas).';
+      }
+    }
+
+    function setQuickAmount(val) {
+      const amountInput = document.getElementById('sale-amount');
+      if (!amountInput) return;
+      const current = Number(amountInput.value) || 0;
+      amountInput.value = current + val;
+      amountInput.focus();
+    }
+
+    function handleSaleSubmit(event) {
+      event.preventDefault();
+
+      const dateInput = document.getElementById('sale-date');
+      const brandInput = document.getElementById('sale-brand');
+      const productInput = document.getElementById('sale-product');
+      const amountInput = document.getElementById('sale-amount');
+
+      const date = dateInput.value;
+      const brand = brandInput.value;
+      const product = productInput.value.trim();
+      const amount = Number(amountInput.value);
+
+      if (!date || !brand || !product || !Number.isFinite(amount) || amount <= 0) {
+        showToast('Completa fecha, marca, producto y un monto válido mayor a $0.', 'error');
+        return;
+      }
+
+      const newSale = {
+        id: `sale_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        date,
+        brand,
+        product,
+        amount: Math.round(amount),
+        createdAt: new Date().toISOString()
+      };
+
+      appState.sales.unshift(newSale);
+      saveState();
+
+      productInput.value = '';
+      amountInput.value = '';
+      productInput.focus();
+
+      renderSalesDashboard();
+      if (appState.selectedDate === date) {
+        renderSelectedDayDetail();
+      }
+      showToast(`Venta de ${formatCLP(newSale.amount)} registrada para ${newSale.brand}.`, 'success');
+    }
+
+    function deleteSaleById(saleId) {
+      const index = appState.sales.findIndex(s => s.id === saleId);
+      if (index === -1) return;
+
+      const removed = appState.sales[index];
+      appState.sales.splice(index, 1);
+      saveState();
+
+      renderSalesDashboard();
+      if (appState.selectedDate === removed.date) {
+        renderSelectedDayDetail();
+      }
+      showToast(`Venta de ${removed.brand} (${formatCLP(removed.amount)}) eliminada.`, 'warning');
+    }
+
+    function clearSalesFilters() {
+      const dateFilter = document.getElementById('filter-sale-date');
+      const brandFilter = document.getElementById('filter-sale-brand');
+      if (dateFilter) dateFilter.value = '';
+      if (brandFilter) brandFilter.value = 'ALL';
+      renderSalesList();
+    }
+
+    function renderSalesDashboard() {
+      updateHeaderSalesBadge();
+      renderSalesKPIs();
+      renderBrandSalesBreakdown();
+      renderSalesList();
+    }
+
+    function updateHeaderSalesBadge() {
+      const badge = document.getElementById('header-sales-badge');
+      if (!badge) return;
+      const total = appState.sales.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+      badge.textContent = formatCLP(total);
+    }
+
+    function renderSalesKPIs() {
+      const totalEl = document.getElementById('kpi-total-sales');
+      const countEl = document.getElementById('kpi-total-count');
+      const avgEl = document.getElementById('kpi-avg-ticket');
+
+      const totalAmount = appState.sales.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+      const count = appState.sales.length;
+      const avg = count > 0 ? Math.round(totalAmount / count) : 0;
+
+      if (totalEl) totalEl.textContent = formatCLP(totalAmount);
+      if (countEl) countEl.textContent = String(count);
+      if (avgEl) avgEl.textContent = formatCLP(avg);
+    }
+
+    function renderBrandSalesBreakdown() {
+      const container = document.getElementById('brand-sales-breakdown');
+      if (!container) return;
+
+      const brandTotals = {};
+      BRANDS.forEach(b => {
+        brandTotals[b.name] = { brand: b, totalAmount: 0, count: 0 };
+      });
+
+      appState.sales.forEach(sale => {
+        if (brandTotals[sale.brand]) {
+          brandTotals[sale.brand].totalAmount += Number(sale.amount) || 0;
+          brandTotals[sale.brand].count += 1;
+        }
+      });
+
+      const grandTotal = appState.sales.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+
+      container.innerHTML = BRANDS.map(b => {
+        const data = brandTotals[b.name];
+        const sharePct = grandTotal > 0 ? Math.round((data.totalAmount / grandTotal) * 100) : 0;
+
+        return `
+          <div class="rounded-xl border border-cream-200 bg-cream-50/60 hover:bg-white p-3.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs font-extrabold border ${b.badgeBg} ${b.badgeText} ${b.badgeBorder}">
+                <span class="w-2 h-2 rounded-full ${b.dotColor}"></span>
+                ${escapeHTML(b.name)}
+              </span>
+              <span class="text-xs font-bold text-tealDeep-800/75">
+                ${data.count} ${data.count === 1 ? 'venta' : 'ventas'}
+              </span>
+            </div>
+
+            <div class="mt-2.5 flex items-baseline justify-between">
+              <span class="text-lg font-extrabold text-tealDeep-900">${formatCLP(data.totalAmount)}</span>
+              <span class="text-xs font-bold text-tealDeep-800/60">${sharePct}%</span>
+            </div>
+
+            <div class="mt-2 h-1.5 w-full rounded-full bg-cream-200 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300" style="width: ${sharePct}%; background-color: ${b.accentHex};"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSalesList() {
+      const tbody = document.getElementById('sales-table-body');
+      const summaryEl = document.getElementById('filtered-sales-summary');
+      const dateFilterVal = document.getElementById('filter-sale-date')?.value || '';
+      const brandFilterVal = document.getElementById('filter-sale-brand')?.value || 'ALL';
+
+      if (!tbody) return;
+
+      const filtered = appState.sales.filter(sale => {
+        const matchDate = !dateFilterVal || sale.date === dateFilterVal;
+        const matchBrand = brandFilterVal === 'ALL' || sale.brand === brandFilterVal;
+        return matchDate && matchBrand;
+      });
+
+      const filteredTotal = filtered.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <span>Mostrando <strong>${filtered.length}</strong> ${filtered.length === 1 ? 'venta' : 'ventas'}</span>
+          <span>Subtotal filtrado: <strong class="text-tealDeep-900">${formatCLP(filteredTotal)}</strong></span>
+        `;
+      }
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="px-5 py-10 text-center text-sm text-tealDeep-800/60">
+              No hay ventas registradas que coincidan con el filtro seleccionado.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(sale => {
+        const b = getBrandByName(sale.brand);
+        return `
+          <tr class="hover:bg-cream-50 transition">
+            <td class="px-5 py-3.5 whitespace-nowrap text-xs sm:text-sm font-semibold text-tealDeep-900">
+              ${escapeHTML(sale.date)}
+              <span class="block text-[11px] font-normal text-tealDeep-800/60">${escapeHTML(formatDateShortES(sale.date))}</span>
+            </td>
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold border ${b.badgeBg} ${b.badgeText} ${b.badgeBorder}">
+                <span class="w-2 h-2 rounded-full ${b.dotColor}"></span>
+                ${escapeHTML(b.name)}
+              </span>
+            </td>
+            <td class="px-5 py-3.5 text-xs sm:text-sm font-medium text-tealDeep-900">
+              ${escapeHTML(sale.product)}
+            </td>
+            <td class="px-5 py-3.5 whitespace-nowrap text-right text-xs sm:text-sm font-extrabold text-tealDeep-900">
+              ${formatCLP(sale.amount)}
+            </td>
+            <td class="px-5 py-3.5 whitespace-nowrap text-center">
+              <button
+                type="button"
+                onclick="deleteSaleById('${escapeHTML(sale.id)}')"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-terracotta-800 bg-terracotta-50 hover:bg-terracotta-100 border border-terracotta-200 transition cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                Eliminar
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Exportación a Excel (.xlsx) y PDF para Turnos y Ventas
+    function exportShiftsExcel() {
+      try {
+        if (typeof XLSX === 'undefined') {
+          showToast('Librería de Excel no disponible.', 'error');
+          return;
+        }
+        const dates = getDatesInRange(appState.startDate, appState.endDate);
+        const weekdays = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+        const calendarRows = dates.map(d => {
+          const dt = parseISODateLocal(d);
+          const sh = appState.shifts[d] || { am: '', pm: '' };
+          return {
+            Fecha: d,
+            Dia: dt ? weekdays[dt.getDay()] : '',
+            Jornada_AM: sh.am,
+            Jornada_PM: sh.pm
+          };
+        });
+        const stats = calculateBrandShiftStats(dates).map(item => ({
+          Marca: item.brand.name,
+          Turnos_AM: item.am,
+          Turnos_PM: item.pm,
+          Total_Turnos: item.total
+        }));
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(calendarRows), 'Calendario Turnos');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stats), 'Equidad por Marca');
+        XLSX.writeFile(wb, `turnos_valles_y_estrellas_${appState.startDate}_a_${appState.endDate}.xlsx`);
+        showToast('Reporte de turnos descargado en Excel (.xlsx).', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al exportar turnos a Excel.', 'error');
+      }
+    }
+
+    function exportShiftsPDF() {
+      try {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('Librería PDF no disponible.', 'error');
+          return;
+        }
+        renderLogoToDataURL((logoDataUrl) => {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+          if (logoDataUrl) {
+            doc.addImage(logoDataUrl, 'PNG', 14, 10, 44, 18.6);
+          }
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(15);
+          doc.setTextColor(17, 71, 78);
+          doc.text('Reporte de Turnos — Módulo Valles y Estrellas', 63, 17);
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(10);
+          doc.setTextColor(163, 69, 46);
+          doc.text(`Periodo: ${appState.startDate} al ${appState.endDate} · Jornadas AM y PM`, 63, 24);
+
+          const dates = getDatesInRange(appState.startDate, appState.endDate);
+          const weekdays = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+          const rows = dates.map(d => {
+            const dt = parseISODateLocal(d);
+            const sh = appState.shifts[d] || { am: '', pm: '' };
+            return [d, dt ? weekdays[dt.getDay()] : '', sh.am, sh.pm];
+          });
+
+          doc.autoTable({
+            startY: 33,
+            head: [['Fecha', 'Día', 'Jornada AM', 'Jornada PM']],
+            body: rows,
+            styles: { fontSize: 9, cellPadding: 2.2 },
+            headStyles: { fillColor: [17, 71, 78], textColor: [253, 250, 245] },
+            alternateRowStyles: { fillColor: [253, 250, 245] }
+          });
+
+          doc.save(`turnos_valles_y_estrellas_${appState.startDate}_a_${appState.endDate}.pdf`);
+          showToast('Reporte de turnos descargado en PDF.', 'success');
+        });
+      } catch (err) {
+        console.error(err);
+        showToast('Error al exportar turnos a PDF.', 'error');
+      }
+    }
+
+    function exportSalesExcel() {
+      try {
+        if (typeof XLSX === 'undefined') {
+          showToast('Librería de Excel no disponible.', 'error');
+          return;
+        }
+        const detailRows = appState.sales.map(s => ({
+          Fecha: s.date,
+          Marca: s.brand,
+          Producto: s.product,
+          Monto_CLP: Number(s.amount) || 0
+        }));
+
+        const brandMap = {};
+        BRANDS.forEach(b => {
+          brandMap[b.name] = { Marca: b.name, Cantidad_Ventas: 0, Total_CLP: 0 };
+        });
+        appState.sales.forEach(s => {
+          if (brandMap[s.brand]) {
+            brandMap[s.brand].Cantidad_Ventas += 1;
+            brandMap[s.brand].Total_CLP += Number(s.amount) || 0;
+          }
+        });
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailRows), 'Ventas Diarias');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.values(brandMap)), 'Consolidado por Marca');
+        XLSX.writeFile(wb, `ventas_valles_y_estrellas_${toISODateLocal(new Date())}.xlsx`);
+        showToast('Reporte de ventas descargado en Excel (.xlsx).', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al exportar ventas a Excel.', 'error');
+      }
+    }
+
+    function exportSalesPDF() {
+      try {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('Librería PDF no disponible.', 'error');
+          return;
+        }
+        renderLogoToDataURL((logoDataUrl) => {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+          if (logoDataUrl) {
+            doc.addImage(logoDataUrl, 'PNG', 14, 10, 44, 18.6);
+          }
+          const totalGeneral = appState.sales.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(15);
+          doc.setTextColor(17, 71, 78);
+          doc.text('Reporte de Ventas — Módulo Valles y Estrellas', 63, 17);
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(10);
+          doc.setTextColor(163, 69, 46);
+          doc.text(`Total Consolidado: ${formatCLP(totalGeneral)} · ${appState.sales.length} operaciones`, 63, 24);
+
+          const rows = appState.sales.map(s => [
+            s.date,
+            s.brand,
+            s.product,
+            formatCLP(s.amount)
+          ]);
+
+          doc.autoTable({
+            startY: 33,
+            head: [['Fecha', 'Marca', 'Producto', 'Monto']],
+            body: rows,
+            styles: { fontSize: 9, cellPadding: 2.2 },
+            headStyles: { fillColor: [163, 69, 46], textColor: [253, 250, 245] },
+            alternateRowStyles: { fillColor: [253, 250, 245] }
+          });
+
+          doc.save(`ventas_valles_y_estrellas_${toISODateLocal(new Date())}.pdf`);
+          showToast('Reporte de ventas descargado en PDF.', 'success');
+        });
+      } catch (err) {
+        console.error(err);
+        showToast('Error al exportar ventas a PDF.', 'error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderHeaderLogo();
+      populateBrandSelectors();
+
+      const saleDateInput = document.getElementById('sale-date');
+      if (saleDateInput) {
+        saleDateInput.addEventListener('change', updateSaleDayShiftsHint);
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeEditShiftModal();
+        }
+      });
+
+      renderShiftsSection();
+      renderSalesDashboard();
+      switchTab(appState.activeTab);
+    });
+  </script>
+</body>
+</html>
