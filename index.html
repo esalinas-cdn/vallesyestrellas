@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Módulo Valles y Estrellas — Turnos y Punto de Venta</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
@@ -98,6 +99,14 @@
               </span>
               <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-goldSoft-100 text-tealDeep-900 border border-goldSoft-300">
                 8 Marcas · AM / PM · Dic 2026 – Mar 2027
+              </span>
+              <span
+                id="supabase-status-badge"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cream-50 text-tealDeep-800 border border-cream-200"
+                title="Estado de sincronización con Supabase"
+              >
+                <span id="supabase-status-dot" class="w-2 h-2 rounded-full bg-goldSoft-600"></span>
+                <span id="supabase-status-text">Modo local · Pendiente clave pública</span>
               </span>
             </div>
             <p class="text-xs sm:text-sm text-tealDeep-800/80 mt-0.5">
@@ -739,6 +748,269 @@
 
     const STORAGE_KEY = 'modulo_valles_y_estrellas_dic26_mar27_v1';
 
+    // =========================================================================
+    // CONFIGURACIÓN DE SUPABASE (SINCRONIZACIÓN ENTRE EQUIPOS Y NAVEGADORES)
+    // 1. Reemplaza SUPABASE_ANON_KEY con tu clave pública (anon / publishable)
+    //    desde Project Settings > API Keys en Supabase.
+    // 2. Asegúrate de haber creado las tablas `turnos_mensuales` y `ventas_diarias`.
+    // =========================================================================
+    const SUPABASE_URL = 'https://vlbxriszhwvgepvziiiv.supabase.co';
+    const SUPABASE_ANON_KEY = 'PEGA_AQUI_TU_CLAVE_PUBLICA_ANON';
+
+    let supabaseClient = null;
+    let isSupabaseSyncing = false;
+
+    function isSupabaseConfigured() {
+      return (
+        typeof window.supabase !== 'undefined' &&
+        typeof SUPABASE_URL === 'string' &&
+        SUPABASE_URL.startsWith('https://') &&
+        typeof SUPABASE_ANON_KEY === 'string' &&
+        SUPABASE_ANON_KEY.trim().length > 20 &&
+        !SUPABASE_ANON_KEY.includes('PEGA_AQUI_TU_CLAVE_PUBLICA_ANON')
+      );
+    }
+
+    function initSupabaseClient() {
+      if (!isSupabaseConfigured()) {
+        supabaseClient = null;
+        updateSupabaseStatusUI('pending', 'Modo local · Pendiente clave pública');
+        return null;
+      }
+      try {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim());
+        updateSupabaseStatusUI('online', 'Sincronizado con Supabase');
+        return supabaseClient;
+      } catch (err) {
+        console.error('Error al inicializar Supabase:', err);
+        supabaseClient = null;
+        updateSupabaseStatusUI('offline', 'Modo local · Error de conexión');
+        return null;
+      }
+    }
+
+    function updateSupabaseStatusUI(mode, labelText) {
+      const dotEl = document.getElementById('supabase-status-dot');
+      const textEl = document.getElementById('supabase-status-text');
+      if (!dotEl || !textEl) return;
+
+      textEl.textContent = labelText;
+      if (mode === 'online') {
+        dotEl.className = 'w-2 h-2 rounded-full bg-emerald-600';
+      } else if (mode === 'syncing') {
+        dotEl.className = 'w-2 h-2 rounded-full bg-tealDeep-700 animate-pulse';
+      } else if (mode === 'offline') {
+        dotEl.className = 'w-2 h-2 rounded-full bg-terracotta-600';
+      } else {
+        dotEl.className = 'w-2 h-2 rounded-full bg-goldSoft-600';
+      }
+    }
+
+    function rebuildBrandSummaryFromShifts(compactShifts, datesList) {
+      const summary = {};
+      BRANDS.forEach(b => {
+        summary[b.name] = { am: 0, pm: 0, total: 0 };
+      });
+      datesList.forEach(d => {
+        const s = compactShifts?.[d];
+        if (!s) return;
+        if (summary[s.am]) {
+          summary[s.am].am += 1;
+          summary[s.am].total += 1;
+        }
+        if (summary[s.pm]) {
+          summary[s.pm].pm += 1;
+          summary[s.pm].total += 1;
+        }
+      });
+      return summary;
+    }
+
+    async function syncMonthEntryToSupabase(entry) {
+      if (!supabaseClient || !entry) return;
+      try {
+        isSupabaseSyncing = true;
+        updateSupabaseStatusUI('syncing', 'Sincronizando turnos con Supabase...');
+
+        const payload = {
+          clave_mes: `${entry.startDate}_${entry.endDate}`,
+          etiqueta_mes: entry.label,
+          fecha_inicio: entry.startDate,
+          fecha_fin: entry.endDate,
+          datos_turnos: entry.shifts || {},
+          actualizado_en: new Date().toISOString()
+        };
+
+        const { error } = await supabaseClient
+          .from('turnos_mensuales')
+          .upsert(payload, { onConflict: 'clave_mes' });
+
+        if (error) throw error;
+        updateSupabaseStatusUI('online', 'Sincronizado con Supabase');
+      } catch (err) {
+        console.error('Error al sincronizar turnos en Supabase:', err);
+        updateSupabaseStatusUI('offline', 'Modo local · Sin conexión a nube');
+      } finally {
+        isSupabaseSyncing = false;
+      }
+    }
+
+    async function syncSaleToSupabase(saleObj) {
+      if (!supabaseClient || !saleObj) return null;
+      try {
+        isSupabaseSyncing = true;
+        updateSupabaseStatusUI('syncing', 'Guardando venta en Supabase...');
+
+        const { data, error } = await supabaseClient
+          .from('ventas_diarias')
+          .insert([{
+            fecha: saleObj.date,
+            marca: saleObj.brand,
+            producto: saleObj.product,
+            monto: Number(saleObj.amount) || 0
+          }])
+          .select()
+          .single();
+
+        if (error) throw error;
+        updateSupabaseStatusUI('online', 'Sincronizado con Supabase');
+        return data;
+      } catch (err) {
+        console.error('Error al guardar venta en Supabase:', err);
+        updateSupabaseStatusUI('offline', 'Modo local · Venta guardada en equipo');
+        return null;
+      } finally {
+        isSupabaseSyncing = false;
+      }
+    }
+
+    async function deleteSaleFromSupabase(saleObj) {
+      if (!supabaseClient || !saleObj) return;
+      try {
+        updateSupabaseStatusUI('syncing', 'Actualizando ventas en Supabase...');
+        if (saleObj.remoteId !== undefined && saleObj.remoteId !== null) {
+          const { error } = await supabaseClient
+            .from('ventas_diarias')
+            .delete()
+            .eq('id', saleObj.remoteId);
+          if (error) throw error;
+        } else {
+          const { error } = await supabaseClient
+            .from('ventas_diarias')
+            .delete()
+            .eq('fecha', saleObj.date)
+            .eq('marca', saleObj.brand)
+            .eq('producto', saleObj.product)
+            .eq('monto', saleObj.amount);
+          if (error) throw error;
+        }
+        updateSupabaseStatusUI('online', 'Sincronizado con Supabase');
+      } catch (err) {
+        console.error('Error al eliminar venta en Supabase:', err);
+        updateSupabaseStatusUI('offline', 'Modo local · Sin conexión a nube');
+      }
+    }
+
+    async function loadCloudDataFromSupabase() {
+      if (!initSupabaseClient()) return;
+
+      try {
+        isSupabaseSyncing = true;
+        updateSupabaseStatusUI('syncing', 'Cargando datos desde Supabase...');
+
+        const [shiftsRes, salesRes] = await Promise.all([
+          supabaseClient
+            .from('turnos_mensuales')
+            .select('id, clave_mes, etiqueta_mes, fecha_inicio, fecha_fin, datos_turnos, actualizado_en')
+            .order('fecha_inicio', { ascending: true }),
+          supabaseClient
+            .from('ventas_diarias')
+            .select('id, fecha, marca, producto, monto, creado_en')
+            .order('fecha', { ascending: false })
+            .order('id', { ascending: false })
+        ]);
+
+        if (shiftsRes.error) throw shiftsRes.error;
+        if (salesRes.error) throw salesRes.error;
+
+        let changed = false;
+
+        if (Array.isArray(shiftsRes.data) && shiftsRes.data.length > 0) {
+          const mergedShifts = { ...appState.shifts };
+          const historyMap = new Map();
+          appState.monthlyHistory.forEach(h => historyMap.set(h.id, h));
+
+          shiftsRes.data.forEach(row => {
+            const startD = row.fecha_inicio;
+            const endD = row.fecha_fin;
+            const dates = getDatesInRange(startD, endD);
+            const compact = row.datos_turnos && typeof row.datos_turnos === 'object' ? row.datos_turnos : {};
+
+            dates.forEach(d => {
+              if (compact[d] && compact[d].am && compact[d].pm) {
+                mergedShifts[d] = { am: compact[d].am, pm: compact[d].pm };
+              }
+            });
+
+            const id = `cycle_${startD}_${endD}`;
+            historyMap.set(id, {
+              id,
+              label: row.etiqueta_mes || `${formatMonthLabelES(startD)} (${formatDateShortES(startD)} – ${formatDateShortES(endD)})`,
+              startDate: startD,
+              endDate: endD,
+              daysCount: dates.length,
+              shifts: compact,
+              brandSummary: rebuildBrandSummaryFromShifts(compact, dates),
+              updatedAt: row.actualizado_en || new Date().toISOString()
+            });
+          });
+
+          appState.shifts = mergedShifts;
+          appState.monthlyHistory = Array.from(historyMap.values()).sort((a, b) => a.startDate.localeCompare(b.startDate));
+          changed = true;
+        }
+
+        if (Array.isArray(salesRes.data)) {
+          const cloudSales = salesRes.data.map(row => ({
+            id: `supa_${row.id}`,
+            remoteId: row.id,
+            date: row.fecha,
+            brand: row.marca,
+            product: row.producto,
+            amount: Number(row.monto) || 0,
+            createdAt: row.creado_en || new Date().toISOString()
+          }));
+
+          // Si hay ventas en la nube o si la nube está inicializada y vacía tras conectar, priorizamos nube cuando existan registros
+          if (cloudSales.length > 0) {
+            appState.sales = cloudSales;
+            changed = true;
+          } else if (appState.sales.length > 0) {
+            // Subir ventas locales iniciales si la tabla en Supabase aún está vacía
+            for (const localSale of [...appState.sales].reverse()) {
+              const inserted = await syncSaleToSupabase(localSale);
+              if (inserted && inserted.id) {
+                localSale.remoteId = inserted.id;
+              }
+            }
+          }
+        }
+
+        if (changed) {
+          saveState(appState);
+          renderShiftsSection();
+          renderSalesDashboard();
+        }
+
+        updateSupabaseStatusUI('online', 'Sincronizado con Supabase');
+      } catch (err) {
+        console.error('Error al sincronizar desde Supabase:', err);
+        updateSupabaseStatusUI('offline', 'Modo local · Revisa tablas o conexión');
+      } finally {
+        isSupabaseSyncing = false;
+      }
+    }
+
     // Logotipo Valles y Estrellas con tipografía serif y constelaciones en terracota, verde azulado y dorado suave
     function buildLogoSVGString({ compact = false } = {}) {
       if (compact) {
@@ -1247,6 +1519,7 @@
 
       appState.monthlyHistory.sort((a, b) => a.startDate.localeCompare(b.startDate));
       saveState();
+      syncMonthEntryToSupabase(entry);
 
       if (notify) {
         showToast(`"${entry.label}" guardado en el historial mensual.`, 'success');
@@ -2044,6 +2317,12 @@
 
       appState.sales.unshift(newSale);
       saveState();
+      syncSaleToSupabase(newSale).then(inserted => {
+        if (inserted && inserted.id) {
+          newSale.remoteId = inserted.id;
+          saveState();
+        }
+      });
 
       productInput.value = '';
       amountInput.value = '';
@@ -2063,6 +2342,7 @@
       const removed = appState.sales[index];
       appState.sales.splice(index, 1);
       saveState();
+      deleteSaleFromSupabase(removed);
 
       renderSalesDashboard();
       if (appState.selectedDate === removed.date) {
@@ -2412,6 +2692,7 @@
       renderShiftsSection();
       renderSalesDashboard();
       switchTab(appState.activeTab);
+      loadCloudDataFromSupabase();
     });
   </script>
 </body>
