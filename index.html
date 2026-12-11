@@ -106,7 +106,7 @@
                 title="Estado de sincronización con Supabase"
               >
                 <span id="supabase-status-dot" class="w-2 h-2 rounded-full bg-goldSoft-600"></span>
-                <span id="supabase-status-text">Modo local · Pendiente clave pública</span>
+                <span id="supabase-status-text">Modo local · Conectando...</span>
               </span>
             </div>
             <p class="text-xs sm:text-sm text-tealDeep-800/80 mt-0.5">
@@ -200,9 +200,7 @@
           <span class="block text-xs font-bold uppercase tracking-wider text-terracotta-700 mb-2">
             Ciclo Programado (Mes 1 a Mes 4)
           </span>
-          <div id="cycle-quick-months" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <!-- Poblado dinámicamente con Mes 1 (Dic 2026) a Mes 4 (Mar 2027) -->
-          </div>
+          <div id="cycle-quick-months" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
         </div>
 
         <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-5 pt-4 border-t border-cream-200">
@@ -853,7 +851,7 @@
       { step: 4, title: 'Mes 4 · Marzo 2027', shortLabel: 'Mes 4: Mar 2027', startDate: '2027-03-01', endDate: '2027-03-31' }
     ];
 
-    const STORAGE_KEY = 'modulo_valles_y_estrellas_dic26_mar27_v2';
+    const STORAGE_KEY = 'modulo_valles_y_estrellas_dic26_mar27_v3';
 
     // =========================================================================
     // CONFIGURACIÓN DE SUPABASE (SINCRONIZACIÓN ENTRE EQUIPOS Y NAVEGADORES)
@@ -870,15 +868,14 @@
         typeof SUPABASE_URL === 'string' &&
         SUPABASE_URL.startsWith('https://') &&
         typeof SUPABASE_ANON_KEY === 'string' &&
-        SUPABASE_ANON_KEY.trim().length > 20 &&
-        !SUPABASE_ANON_KEY.includes('PEGA_AQUI_TU_CLAVE_PUBLICA_ANON')
+        SUPABASE_ANON_KEY.trim().length > 10
       );
     }
 
     function initSupabaseClient() {
       if (!isSupabaseConfigured()) {
         supabaseClient = null;
-        updateSupabaseStatusUI('pending', 'Modo local · Pendiente clave pública');
+        updateSupabaseStatusUI('pending', 'Modo local · Sin SDK Supabase');
         return null;
       }
       try {
@@ -1043,7 +1040,7 @@
     async function loadCloudDataFromSupabase(notifyUser = false, scope = 'all') {
       if (!initSupabaseClient()) {
         if (notifyUser) {
-          showToast('Supabase no está configurado en este archivo.', 'warning');
+          showToast('No se pudo inicializar el cliente de Supabase.', 'warning');
         }
         return false;
       }
@@ -1286,11 +1283,9 @@
       if (makeHoliday) {
         list.add(dateStr);
         appState.irrenunciableHolidays = Array.from(list).sort();
-        // Remueve cualquier turno asignado a ese día feriado irrenunciable
         if (appState.shifts[dateStr]) {
           delete appState.shifts[dateStr];
         }
-        // Rebalancea el rango activo para mantener equidad sin contar el día feriado
         const dates = getDatesInRange(appState.startDate, appState.endDate);
         if (dates.includes(dateStr)) {
           const balanced = computeBalancedShiftsMap(dates, false);
