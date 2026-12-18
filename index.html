@@ -126,7 +126,6 @@
   .btn-sm { padding: 5px 10px; font-size: 12px; }
   .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
   .badge-ok { background: var(--success-soft); color: var(--success); border: 1px solid #bbf7d0; }
-  .badge-pending { background: var(--warning-soft); color: var(--warning); border: 1px solid #fde68a; }
   .badge-rubro { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
   .badge-leader { background: var(--leader-soft); color: var(--leader); border: 1px solid #fde68a; }
   .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
@@ -169,19 +168,11 @@
   .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .site-footer { max-width: 1320px; margin: 28px auto 0; padding: 18px 16px; border-top: 1px solid var(--border); text-align: center; font-size: 12.5px; font-weight: 600; color: var(--muted); }
   .auth-gate-screen {
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
     background: radial-gradient(circle at top, #18181b 0%, #09090b 70%);
   }
   .auth-gate-card {
-    width: 100%;
-    max-width: 430px;
-    background: #ffffff;
-    border-radius: 16px;
-    padding: 24px;
+    width: 100%; max-width: 430px; background: #ffffff; border-radius: 16px; padding: 24px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   }
   @media print {
@@ -192,7 +183,6 @@
 </head>
 <body>
 
-<!-- Pantalla obligatoria de inicio de sesión al abrir la aplicación -->
 <div id="authGateScreen" class="auth-gate-screen">
   <div class="auth-gate-card">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
@@ -223,17 +213,12 @@
       <button type="submit" class="btn btn-primary" id="btnSubmitAuth" style="margin-top:4px;">Entrar al sistema</button>
     </form>
 
-    <div style="margin-top:12px;display:flex;justify-content:center;">
-      <button type="button" class="btn btn-sm" id="btnPreviewDemoAccess">Ver vista previa demo</button>
-    </div>
-
     <div class="muted" style="font-size:12px;margin-top:14px;text-align:center;">
       Sistema Piloto · CDN La Serena · Contacto edgar.salinas@centrossercotec.cl
     </div>
   </div>
 </div>
 
-<!-- Aplicación principal (oculta hasta iniciar sesión) -->
 <div id="appShell" style="display:none;">
   <header class="topbar">
     <div class="topbar-inner">
@@ -251,10 +236,12 @@
           <div class="brand-sub">
             <span class="pill cycle" id="headerCycleBadge">CICLO-DIC26-MAR27</span>
             <span class="pill ok" id="headerAuthBadge">Sesión activa</span>
+            <span class="pill warn" id="headerSyncBadge">Nube: pendiente</span>
           </div>
         </div>
       </div>
       <div class="topbar-actions">
+        <button class="btn btn-sm" id="btnSyncNow" type="button">Sincronizar</button>
         <button class="btn btn-sm" id="btnSignOutAuth" type="button">Cerrar sesión</button>
       </div>
     </div>
@@ -279,7 +266,7 @@
 
       <div class="grid-2 mt-4">
         <div class="card">
-          <div class="card-header"><div><h2 class="card-title">Registrar Venta Diaria</h2><p class="card-desc">Guarda ventas en el ciclo activo.</p></div></div>
+          <div class="card-header"><div><h2 class="card-title">Registrar Venta Diaria</h2><p class="card-desc">Guarda ventas en Supabase y caché local.</p></div></div>
           <form id="saleForm" class="form-grid">
             <div class="field"><label for="saleDate">Fecha</label><input type="date" id="saleDate" required /></div>
             <div class="field"><label for="saleShift">Jornada</label><select id="saleShift"><option value="AM">AM</option><option value="PM">PM</option></select></div>
@@ -397,14 +384,13 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Gestión de Ciclos (Grupos) y Exportación Consolidada</h2>
-            <p class="card-desc">Edita o elimina ciclos/grupos, ajusta fechas y descarga el informe consolidado según el filtro seleccionado.</p>
+            <p class="card-desc">Crea, edita o elimina ciclos/grupos y descarga el informe consolidado.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <select id="adminReportCycleSelect" class="btn btn-sm"></select>
             <button type="button" class="btn btn-sm btn-primary" id="btnExportCyclePdf">Informe PDF</button>
             <button type="button" class="btn btn-sm" id="btnExportCycleWord">Informe Word (.doc)</button>
             <button type="button" class="btn btn-sm" id="btnExportCycleExcel">Informe Excel (.csv)</button>
-            <button type="button" class="btn btn-sm btn-danger-soft" id="btnResetDemoData">Restaurar Demo</button>
           </div>
         </div>
 
@@ -451,7 +437,6 @@
   </footer>
 </div>
 
-<!-- Modal para editar ciclo/grupo -->
 <div id="editCycleModal" class="modal-backdrop" role="dialog" aria-modal="true">
   <div class="modal-box">
     <div class="flex-between">
@@ -466,26 +451,6 @@
       <div class="field"><label for="editCycleStatus">Estado</label><select id="editCycleStatus"><option value="Activo">Activo</option><option value="Cerrado (Histórico)">Cerrado (Histórico)</option></select></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn" id="btnCancelEditCycle">Cancelar</button>
-        <button type="submit" class="btn btn-primary">Guardar cambios</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Modal para editar emprendedor -->
-<div id="editBrandModal" class="modal-backdrop" role="dialog" aria-modal="true">
-  <div class="modal-box">
-    <div class="flex-between">
-      <h3 class="card-title">Editar Emprendedor</h3>
-      <button type="button" class="btn btn-sm" id="btnCloseEditBrandModal">✕</button>
-    </div>
-    <form id="editBrandForm" class="mt-3" style="display:flex;flex-direction:column;gap:12px;">
-      <input type="hidden" id="editBrandId" />
-      <div class="field"><label for="editBrandName">Nombre / Marca</label><input id="editBrandName" type="text" required /></div>
-      <div class="field"><label for="editBrandRubro">Rubro</label><input id="editBrandRubro" type="text" required /></div>
-      <div class="field"><label for="editBrandLeader">Rol</label><select id="editBrandLeader"><option value="false">Emprendedor/a</option><option value="true">Líder del Grupo</option></select></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button type="button" class="btn" id="btnCancelEditBrand">Cancelar</button>
         <button type="submit" class="btn btn-primary">Guardar cambios</button>
       </div>
     </form>
@@ -513,25 +478,22 @@
   let authUser = null;
   let authRole = "guest";
   let selectedShiftId = null;
+  let syncInFlight = false;
 
   const defaultState = {
     activeCycleCode: "CICLO-DIC26-MAR27",
     cycles: [
-      { code: "CICLO-DIC26-MAR27", startDate: "2026-12-01", endDate: "2027-03-31", status: "Activo", mode: "half_day", holidays: ["2026-12-25", "2027-01-01"] },
-      { code: "CICLO-AGO26-NOV26", startDate: "2026-08-01", endDate: "2026-11-30", status: "Cerrado (Histórico)", mode: "daily", holidays: ["2026-09-18", "2026-09-19"] }
+      { code: "CICLO-DIC26-MAR27", startDate: "2026-12-01", endDate: "2027-03-31", status: "Activo", mode: "half_day", holidays: ["2026-12-25", "2027-01-01"], isActive: true }
     ],
     brands: [
-      { id: "b1", name: "Sabores del Valle", rubro: "Gastronomía", isLeader: true },
-      { id: "b2", name: "Cerámica Cordillera", rubro: "Artesanía", isLeader: false },
-      { id: "b3", name: "Botánica Elqui", rubro: "Cosmética", isLeader: false },
-      { id: "b4", name: "Telares de Diaguitas", rubro: "Textil", isLeader: false },
-      { id: "b5", name: "Plata & Luz", rubro: "Joyería", isLeader: false },
-      { id: "b6", name: "Mieles de Cosecha", rubro: "Gourmet", isLeader: false }
+      { id: "b1", cycleCode: "CICLO-DIC26-MAR27", name: "Sabores del Valle", rubro: "Gastronomía", isLeader: true },
+      { id: "b2", cycleCode: "CICLO-DIC26-MAR27", name: "Cerámica Cordillera", rubro: "Artesanía", isLeader: false },
+      { id: "b3", cycleCode: "CICLO-DIC26-MAR27", name: "Botánica Elqui", rubro: "Cosmética", isLeader: false },
+      { id: "b4", cycleCode: "CICLO-DIC26-MAR27", name: "Telares de Diaguitas", rubro: "Textil", isLeader: false },
+      { id: "b5", cycleCode: "CICLO-DIC26-MAR27", name: "Plata & Luz", rubro: "Joyería", isLeader: false },
+      { id: "b6", cycleCode: "CICLO-DIC26-MAR27", name: "Mieles de Cosecha", rubro: "Gourmet", isLeader: false }
     ],
-    sales: [
-      { id: "s1", cycleCode: "CICLO-DIC26-MAR27", date: "2026-12-18", shift: "AM", brandId: "b1", amount: 68000, tickets: 4, note: "Mañana activa" },
-      { id: "s2", cycleCode: "CICLO-DIC26-MAR27", date: "2026-12-18", shift: "PM", brandId: "b2", amount: 92000, tickets: 3, note: "Cierre tarde" }
-    ],
+    sales: [],
     shifts: []
   };
 
@@ -542,65 +504,207 @@
   function toISO(d) {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
-
-  function generateCycleShifts(cycleCode, mode) {
-    const cycle = state.cycles.find(c => c.code === cycleCode);
-    if (!cycle || !state.brands.length) return;
-    cycle.mode = mode || cycle.mode || "half_day";
-    state.shifts = state.shifts.filter(s => s.cycleCode !== cycleCode);
-    const holSet = new Set(cycle.holidays || []);
-    const cur = parseISO(cycle.startDate);
-    const end = parseISO(cycle.endDate);
-    let idx = 0;
-    while (cur <= end) {
-      const iso = toISO(cur);
-      if (!holSet.has(iso)) {
-        const bAm = state.brands[idx % state.brands.length];
-        const bPm = cycle.mode === "daily" ? bAm : state.brands[(idx + 1) % state.brands.length];
-        state.shifts.push({ id: "sh_" + cycleCode + "_" + iso + "_AM", cycleCode, date: iso, shift: "AM", brandId: bAm.id, draftBrandId: null, pendingBrandId: null });
-        state.shifts.push({ id: "sh_" + cycleCode + "_" + iso + "_PM", cycleCode, date: iso, shift: "PM", brandId: bPm.id, draftBrandId: null, pendingBrandId: null });
-        idx++;
-      }
-      cur.setDate(cur.getDate() + 1);
-    }
-  }
-
-  function saveState() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-  }
-
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return JSON.parse(JSON.stringify(defaultState));
-      const parsed = JSON.parse(raw);
-      return {
-        activeCycleCode: parsed.activeCycleCode || defaultState.activeCycleCode,
-        cycles: Array.isArray(parsed.cycles) && parsed.cycles.length ? parsed.cycles : JSON.parse(JSON.stringify(defaultState.cycles)),
-        brands: Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : JSON.parse(JSON.stringify(defaultState.brands)),
-        sales: Array.isArray(parsed.sales) ? parsed.sales : JSON.parse(JSON.stringify(defaultState.sales)),
-        shifts: Array.isArray(parsed.shifts) ? parsed.shifts : []
-      };
-    } catch (e) {
-      return JSON.parse(JSON.stringify(defaultState));
-    }
-  }
-
   function money(n) { return "$" + Math.round(Number(n) || 0).toLocaleString("es-CL"); }
-  function brandById(id) { return state.brands.find(b => b.id === id) || state.brands[0] || { id: "", name: "—", rubro: "—" }; }
   function toast(msg) {
     const el = document.getElementById("toast");
     if (!el) return;
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(toast._timer);
-    toast._timer = setTimeout(() => el.classList.remove("show"), 2500);
+    toast._timer = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
-  let state = loadState();
-  if (!state.shifts || !state.shifts.length) {
-    state.cycles.forEach(c => generateCycleShifts(c.code, c.mode));
-    saveState();
+  function saveLocalBackup() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function loadLocalBackup() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(defaultState));
+      const p = JSON.parse(raw);
+      return {
+        activeCycleCode: p.activeCycleCode || defaultState.activeCycleCode,
+        cycles: Array.isArray(p.cycles) && p.cycles.length ? p.cycles : JSON.parse(JSON.stringify(defaultState.cycles)),
+        brands: Array.isArray(p.brands) && p.brands.length ? p.brands : JSON.parse(JSON.stringify(defaultState.brands)),
+        sales: Array.isArray(p.sales) ? p.sales : [],
+        shifts: Array.isArray(p.shifts) ? p.shifts : []
+      };
+    } catch (e) {
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+  }
+
+  let state = loadLocalBackup();
+
+  function setSyncPill(text, cls) {
+    const el = document.getElementById("headerSyncBadge");
+    if (!el) return;
+    el.textContent = text;
+    el.className = "pill " + (cls || "warn");
+  }
+
+  function getCycleBrands(code) {
+    const list = state.brands.filter(b => b.cycleCode === code);
+    return list.length ? list : state.brands;
+  }
+  function brandById(id) {
+    return state.brands.find(b => b.id === id) || state.brands[0] || { id: "", name: "—", rubro: "—" };
+  }
+
+  function generateCycleShiftsLocal(cycleCode, mode) {
+    const cycle = state.cycles.find(c => c.code === cycleCode);
+    const brands = getCycleBrands(cycleCode);
+    if (!cycle || !brands.length) return [];
+    cycle.mode = mode || cycle.mode || "half_day";
+    const holSet = new Set(cycle.holidays || []);
+    const cur = parseISO(cycle.startDate);
+    const end = parseISO(cycle.endDate);
+    const built = [];
+    let idx = 0;
+    while (cur <= end) {
+      const iso = toISO(cur);
+      if (!holSet.has(iso)) {
+        const bAm = brands[idx % brands.length];
+        const bPm = cycle.mode === "daily" ? bAm : brands[(idx + 1) % brands.length];
+        built.push({ id: "sh_" + cycleCode + "_" + iso + "_AM", cycleCode, date: iso, shift: "AM", brandId: bAm.id, draftBrandId: null, pendingBrandId: null });
+        built.push({ id: "sh_" + cycleCode + "_" + iso + "_PM", cycleCode, date: iso, shift: "PM", brandId: bPm.id, draftBrandId: null, pendingBrandId: null });
+        idx++;
+      }
+      cur.setDate(cur.getDate() + 1);
+    }
+    state.shifts = state.shifts.filter(s => s.cycleCode !== cycleCode).concat(built);
+    return built;
+  }
+
+  // --- Capa de sincronización con tablas Supabase ---
+  async function syncFromSupabase(preferredCycleCode) {
+    if (!authClient || !authUser || syncInFlight) return;
+    syncInFlight = true;
+    setSyncPill("Nube: sincronizando...", "warn");
+    try {
+      const { data: cyclesRows, error: cErr } = await authClient
+        .from("ciclos")
+        .select("*")
+        .order("start_date", { ascending: false });
+      if (cErr) throw cErr;
+
+      if (Array.isArray(cyclesRows) && cyclesRows.length) {
+        state.cycles = cyclesRows.map(r => ({
+          code: r.code,
+          startDate: r.start_date,
+          endDate: r.end_date,
+          status: r.status || "Activo",
+          mode: r.mode || "half_day",
+          holidays: Array.isArray(r.holidays) ? r.holidays : [],
+          isActive: Boolean(r.is_active)
+        }));
+        const activeRow = cyclesRows.find(r => r.is_active);
+        const metaCycle = authUser.user_metadata && authUser.user_metadata.cycle_code;
+        state.activeCycleCode = preferredCycleCode || (activeRow && activeRow.code) || metaCycle || state.cycles[0].code;
+      }
+
+      const code = state.activeCycleCode;
+      const [empRes, salesRes, shiftsRes] = await Promise.all([
+        authClient.from("emprendedores").select("*").eq("cycle_code", code),
+        authClient.from("ventas_diarias").select("*").eq("cycle_code", code).order("date", { ascending: false }),
+        authClient.from("turnos_mensuales").select("*").eq("cycle_code", code).order("date", { ascending: true })
+      ]);
+      if (empRes.error) throw empRes.error;
+      if (salesRes.error) throw salesRes.error;
+      if (shiftsRes.error) throw shiftsRes.error;
+
+      if (Array.isArray(empRes.data) && empRes.data.length) {
+        const mappedEmp = empRes.data.map(r => ({
+          id: r.id,
+          cycleCode: r.cycle_code,
+          name: r.name,
+          rubro: r.rubro,
+          isLeader: Boolean(r.is_leader)
+        }));
+        state.brands = state.brands.filter(b => b.cycleCode !== code).concat(mappedEmp);
+      }
+
+      if (Array.isArray(salesRes.data)) {
+        const mappedSales = salesRes.data.map(r => ({
+          id: r.id,
+          cycleCode: r.cycle_code,
+          date: r.date,
+          shift: r.shift,
+          brandId: r.brand_id,
+          amount: Number(r.amount || 0),
+          tickets: Number(r.tickets || 1),
+          note: r.note || ""
+        }));
+        state.sales = state.sales.filter(s => s.cycleCode !== code).concat(mappedSales);
+      }
+
+      if (Array.isArray(shiftsRes.data)) {
+        const mappedShifts = shiftsRes.data.map(r => ({
+          id: r.id,
+          cycleCode: r.cycle_code,
+          date: r.date,
+          shift: r.shift,
+          brandId: r.brand_id,
+          draftBrandId: r.draft_brand_id || null,
+          pendingBrandId: r.pending_brand_id || null
+        }));
+        state.shifts = state.shifts.filter(s => s.cycleCode !== code).concat(mappedShifts);
+      }
+
+      saveLocalBackup();
+      setSyncPill("Nube: sincronizada", "ok");
+    } catch (err) {
+      console.error("Sync error:", err);
+      setSyncPill("Nube: error / caché", "warn");
+      toast("No se pudo sincronizar con Supabase: " + (err.message || "revisa RLS/tablas"));
+    } finally {
+      syncInFlight = false;
+      renderAll();
+    }
+  }
+
+  async function upsertCycleCloud(cycle) {
+    if (!authClient || !authUser) return;
+    const { error } = await authClient.from("ciclos").upsert({
+      code: cycle.code,
+      start_date: cycle.startDate,
+      end_date: cycle.endDate,
+      status: cycle.status || "Activo",
+      mode: cycle.mode || "half_day",
+      holidays: cycle.holidays || [],
+      is_active: cycle.code === state.activeCycleCode,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "code" });
+    if (error) throw error;
+  }
+
+  async function upsertBrandCloud(brand) {
+    if (!authClient || !authUser) return;
+    const { error } = await authClient.from("emprendedores").upsert({
+      id: brand.id,
+      cycle_code: brand.cycleCode,
+      name: brand.name,
+      rubro: brand.rubro,
+      is_leader: Boolean(brand.isLeader),
+      updated_at: new Date().toISOString()
+    }, { onConflict: "id" });
+    if (error) throw error;
+  }
+
+  async function upsertShiftsCloud(rows) {
+    if (!authClient || !authUser || !rows.length) return;
+    const payload = rows.map(sh => ({
+      id: sh.id,
+      cycle_code: sh.cycleCode,
+      date: sh.date,
+      shift: sh.shift,
+      brand_id: sh.brandId,
+      draft_brand_id: sh.draftBrandId || null,
+      pending_brand_id: sh.pendingBrandId || null,
+      updated_at: new Date().toISOString()
+    }));
+    const { error } = await authClient.from("turnos_mensuales").upsert(payload, { onConflict: "cycle_code,date,shift" });
+    if (error) throw error;
   }
 
   function resolveRole(user) {
@@ -613,22 +717,15 @@
     const gate = document.getElementById("authGateScreen");
     const shell = document.getElementById("appShell");
     const adminTab = document.querySelector('.tab-btn[data-tab="admin"]');
-
     if (!authUser) {
       gate.style.display = "flex";
       shell.style.display = "none";
       return;
     }
-
     gate.style.display = "none";
     shell.style.display = "block";
-
     document.getElementById("headerAuthBadge").textContent = (authRole === "admin" ? "Admin · " : "Grupo · ") + authUser.email;
-    document.getElementById("kpiCurrentRole") && (document.getElementById("kpiCurrentRole").textContent = authRole === "admin" ? "Administrador" : "Grupo");
-
-    if (adminTab) {
-      adminTab.style.display = authRole === "admin" ? "inline-flex" : "none";
-    }
+    if (adminTab) adminTab.style.display = authRole === "admin" ? "inline-flex" : "none";
     if (authRole !== "admin" && document.getElementById("view-admin").classList.contains("active")) {
       document.querySelector('.tab-btn[data-tab="pos"]').click();
     }
@@ -637,6 +734,7 @@
   function renderAll() {
     const activeCode = state.activeCycleCode;
     const activeCycle = state.cycles.find(c => c.code === activeCode) || state.cycles[0];
+    const brands = getCycleBrands(activeCode);
     document.getElementById("headerCycleBadge").textContent = activeCode;
 
     const cycleSales = state.sales.filter(s => s.cycleCode === activeCode);
@@ -646,13 +744,13 @@
     const todayTotal = todaySales.reduce((a, s) => a + Number(s.amount || 0), 0);
     const todayAm = todaySales.filter(s => s.shift === "AM").reduce((a, s) => a + Number(s.amount || 0), 0);
     const todayPm = todaySales.filter(s => s.shift === "PM").reduce((a, s) => a + Number(s.amount || 0), 0);
-    const leader = state.brands.find(b => b.isLeader);
+    const leader = brands.find(b => b.isLeader);
 
     document.getElementById("kpiCycleSales").textContent = money(total);
     document.getElementById("kpiCycleTxCount").textContent = cycleSales.length + " registros";
     document.getElementById("kpiTodaySales").textContent = money(todayTotal);
     document.getElementById("kpiTodayBreakdown").textContent = `AM: ${money(todayAm)} · PM: ${money(todayPm)}`;
-    document.getElementById("kpiActiveBrands").textContent = String(state.brands.length);
+    document.getElementById("kpiActiveBrands").textContent = String(brands.length);
     document.getElementById("kpiLeaderName").textContent = leader ? "Líder: ★ " + leader.name : "Líder: —";
 
     const cycleShifts = state.shifts.filter(s => s.cycleCode === activeCode);
@@ -665,16 +763,16 @@
 
     const sel = document.getElementById("saleBrand");
     const prevBrand = sel.value;
-    sel.innerHTML = state.brands.map(b => `<option value="${b.id}">${b.name} (${b.rubro})</option>`).join("");
-    if (state.brands.some(b => b.id === prevBrand)) sel.value = prevBrand;
-    if (!document.getElementById("saleDate").value) document.getElementById("saleDate").value = "2026-12-18";
+    sel.innerHTML = brands.map(b => `<option value="${b.id}">${b.name} (${b.rubro})</option>`).join("");
+    if (brands.some(b => b.id === prevBrand)) sel.value = prevBrand;
+    if (!document.getElementById("saleDate").value) document.getElementById("saleDate").value = todayIso;
 
     const fBrandSel = document.getElementById("posFilterBrand");
     const prevFBrand = fBrandSel.value;
-    fBrandSel.innerHTML = `<option value="">Todos los emprendedores</option>` + state.brands.map(b => `<option value="${b.id}">${b.name}</option>`).join("");
-    if (state.brands.some(b => b.id === prevFBrand)) fBrandSel.value = prevFBrand;
+    fBrandSel.innerHTML = `<option value="">Todos los emprendedores</option>` + brands.map(b => `<option value="${b.id}">${b.name}</option>`).join("");
+    if (brands.some(b => b.id === prevFBrand)) fBrandSel.value = prevFBrand;
 
-    document.getElementById("posBrandRosterBody").innerHTML = state.brands.map((b, i) => {
+    document.getElementById("posBrandRosterBody").innerHTML = brands.map((b, i) => {
       const sum = cycleSales.filter(s => s.brandId === b.id).reduce((a, x) => a + Number(x.amount || 0), 0);
       return `<tr><td><span class="badge" style="background:${PASTELS[i % PASTELS.length]};color:#0f172a;">${b.name}</span> ${b.isLeader ? '<span class="badge badge-leader">★</span>' : ''}</td><td><span class="badge badge-rubro">${b.rubro}</span></td><td class="num"><strong>${money(sum)}</strong></td></tr>`;
     }).join("");
@@ -689,9 +787,17 @@
     }).join("") || `<tr><td colspan="8" class="muted">Sin ventas en este ciclo.</td></tr>`;
 
     document.querySelectorAll("[data-del-sale]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.sales = state.sales.filter(x => x.id !== btn.dataset.delSale);
-        saveState();
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.delSale;
+        if (authClient && authUser) {
+          const { error } = await authClient.from("ventas_diarias").delete().eq("id", id);
+          if (error) {
+            toast("Eliminación bloqueada por RLS (solo admin): " + error.message);
+            return;
+          }
+        }
+        state.sales = state.sales.filter(x => x.id !== id);
+        saveLocalBackup();
         toast("Venta eliminada");
         renderAll();
       });
@@ -704,10 +810,11 @@
         ? holList.map(h => `<span class="chip">${h} <button type="button" data-del-hol="${h}">×</button></span>`).join("")
         : `<span class="muted" style="font-size:12px;">Sin feriados cargados.</span>`;
       document.querySelectorAll("[data-del-hol]").forEach(btn => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
           activeCycle.holidays = (activeCycle.holidays || []).filter(d => d !== btn.dataset.delHol);
-          generateCycleShifts(activeCycle.code, activeCycle.mode);
-          saveState();
+          const built = generateCycleShiftsLocal(activeCycle.code, activeCycle.mode);
+          saveLocalBackup();
+          try { await upsertCycleCloud(activeCycle); await upsertShiftsCloud(built); } catch (e) {}
           renderAll();
         });
       });
@@ -726,7 +833,7 @@
       mSel.innerHTML = months.map(m => `<option value="${m.key}">${m.label}</option>`).join("");
       mSel.value = months.some(m => m.key === prevM) ? prevM : (months[0] ? months[0].key : "");
 
-      document.getElementById("brandColorLegend").innerHTML = state.brands.map((b, i) =>
+      document.getElementById("brandColorLegend").innerHTML = brands.map((b, i) =>
         `<span class="brand-legend-chip" style="background:${PASTELS[i % PASTELS.length]};">${b.name}${b.isLeader ? " · ★" : ""}</span>`
       ).join("");
 
@@ -746,8 +853,9 @@
           const pmSh = cycleShifts.find(s => s.date === iso && s.shift === "PM");
           const chip = sh => {
             if (!sh) return "";
-            const bIdx = state.brands.findIndex(b => b.id === (sh.draftBrandId || sh.brandId));
-            const b = brandById(sh.draftBrandId || sh.brandId);
+            const effId = sh.draftBrandId || sh.brandId;
+            const bIdx = brands.findIndex(b => b.id === effId);
+            const b = brandById(effId);
             const bg = PASTELS[(bIdx >= 0 ? bIdx : 0) % PASTELS.length];
             const chg = (sh.draftBrandId || sh.pendingBrandId) ? "has-change" : "";
             return `<div class="shift-chip ${chg}" style="background:${bg};" data-sh="${sh.id}"><span class="shift-time">${sh.shift}</span><strong>${b.name}</strong></div>`;
@@ -756,7 +864,7 @@
         }
         cal.innerHTML = cards.join("");
         cal.querySelectorAll("[data-sh]").forEach(el => {
-          el.addEventListener("click", () => {
+          el.addEventListener("click", async () => {
             const id = el.dataset.sh;
             if (!selectedShiftId) {
               selectedShiftId = id;
@@ -768,8 +876,9 @@
                 const tmp = a.draftBrandId || a.brandId;
                 a.draftBrandId = b.draftBrandId || b.brandId;
                 b.draftBrandId = tmp;
-                saveState();
-                toast("Intercambio en borrador");
+                saveLocalBackup();
+                try { await upsertShiftsCloud([a, b]); } catch (e) {}
+                toast("Intercambio guardado en borrador");
               }
               selectedShiftId = null;
               renderAll();
@@ -779,7 +888,7 @@
       }
     }
 
-    document.getElementById("shiftComplianceBody").innerHTML = state.brands.map(b => {
+    document.getElementById("shiftComplianceBody").innerHTML = brands.map(b => {
       const assigned = cycleShifts.filter(s => s.brandId === b.id);
       const amC = assigned.filter(s => s.shift === "AM").length;
       const pmC = assigned.filter(s => s.shift === "PM").length;
@@ -810,7 +919,7 @@
     document.getElementById("anAmPmSplit").textContent = `${amPct}% / ${pmPct}%`;
     document.getElementById("anAmPmAmounts").textContent = `AM: ${money(anAm)} · PM: ${money(anPm)}`;
 
-    const brandTotals = state.brands.map(b => {
+    const brandTotals = brands.map(b => {
       const bs = anSales.filter(s => s.brandId === b.id);
       const sum = bs.reduce((a, x) => a + Number(x.amount || 0), 0);
       const tix = bs.reduce((a, x) => a + Number(x.tickets || 1), 0);
@@ -847,12 +956,13 @@
       : `<tr><td colspan="5" class="muted">Sin solicitudes pendientes.</td></tr>`;
 
     document.querySelectorAll("[data-app]").forEach(btn => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const sh = state.shifts.find(x => x.id === btn.dataset.app);
         if (sh && sh.pendingBrandId) {
           sh.brandId = sh.pendingBrandId;
           sh.pendingBrandId = null;
-          saveState();
+          saveLocalBackup();
+          try { await upsertShiftsCloud([sh]); } catch (e) {}
           toast("Cambio aprobado");
           renderAll();
         }
@@ -870,52 +980,75 @@
     }).join("");
 
     document.querySelectorAll("[data-act-cycle]").forEach(btn => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         state.activeCycleCode = btn.dataset.actCycle;
-        saveState();
+        saveLocalBackup();
+        if (authClient && authUser) {
+          await authClient.from("ciclos").update({ is_active: false }).neq("code", "");
+          await authClient.from("ciclos").update({ is_active: true }).eq("code", state.activeCycleCode);
+          await syncFromSupabase(state.activeCycleCode);
+        }
         toast("Ciclo activo: " + state.activeCycleCode);
         renderAll();
       });
     });
 
     document.querySelectorAll("[data-edit-cycle]").forEach(btn => {
-      btn.addEventListener("click", () => openEditCycleModal(btn.dataset.editCycle));
+      btn.addEventListener("click", () => {
+        const c = state.cycles.find(x => x.code === btn.dataset.editCycle);
+        if (!c) return;
+        document.getElementById("editCycleOriginalCode").value = c.code;
+        document.getElementById("editCycleCode").value = c.code;
+        document.getElementById("editCycleStart").value = c.startDate;
+        document.getElementById("editCycleEnd").value = c.endDate;
+        document.getElementById("editCycleStatus").value = c.status;
+        document.getElementById("editCycleModal").classList.add("open");
+      });
     });
 
     document.querySelectorAll("[data-del-cycle]").forEach(btn => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const code = btn.dataset.delCycle;
         if (state.cycles.length <= 1) { toast("Debe existir al menos un ciclo"); return; }
+        if (authClient && authUser) {
+          const { error } = await authClient.from("ciclos").delete().eq("code", code);
+          if (error) { toast("Error al borrar ciclo: " + error.message); return; }
+        }
         state.cycles = state.cycles.filter(c => c.code !== code);
         state.sales = state.sales.filter(s => s.cycleCode !== code);
         state.shifts = state.shifts.filter(s => s.cycleCode !== code);
+        state.brands = state.brands.filter(b => b.cycleCode !== code);
         if (state.activeCycleCode === code) state.activeCycleCode = state.cycles[0].code;
-        saveState();
+        saveLocalBackup();
         toast("Ciclo eliminado: " + code);
         renderAll();
       });
     });
 
-    document.getElementById("adminBrandsBody").innerHTML = state.brands.map(b =>
-      `<tr><td><strong>${b.name}</strong></td><td><span class="badge badge-rubro">${b.rubro}</span></td><td>${b.isLeader ? '<span class="badge badge-leader">★ Líder</span>' : `<button type="button" class="btn btn-sm" data-leader="${b.id}">Hacer líder</button>`}</td><td style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" data-edit-brand="${b.id}">Editar</button><button type="button" class="btn btn-sm btn-danger-soft" data-del-brand="${b.id}">Quitar</button></td></tr>`
+    document.getElementById("adminBrandsBody").innerHTML = brands.map(b =>
+      `<tr><td><strong>${b.name}</strong></td><td><span class="badge badge-rubro">${b.rubro}</span></td><td>${b.isLeader ? '<span class="badge badge-leader">★ Líder</span>' : `<button type="button" class="btn btn-sm" data-leader="${b.id}">Hacer líder</button>`}</td><td><button type="button" class="btn btn-sm btn-danger-soft" data-del-brand="${b.id}">Quitar</button></td></tr>`
     ).join("");
 
-    document.querySelectorAll("[data-edit-brand]").forEach(btn => {
-      btn.addEventListener("click", () => openEditBrandModal(btn.dataset.editBrand));
-    });
-
     document.querySelectorAll("[data-leader]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.brands.forEach(b => { b.isLeader = b.id === btn.dataset.leader; });
-        saveState();
+      btn.addEventListener("click", async () => {
+        for (const b of brands) {
+          b.isLeader = b.id === btn.dataset.leader;
+          try { await upsertBrandCloud(b); } catch (e) {}
+        }
+        saveLocalBackup();
         renderAll();
       });
     });
 
     document.querySelectorAll("[data-del-brand]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.brands = state.brands.filter(b => b.id !== btn.dataset.delBrand);
-        saveState();
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.delBrand;
+        if (authClient && authUser) {
+          const { error } = await authClient.from("emprendedores").delete().eq("id", id);
+          if (error) { toast("Error al quitar marca: " + error.message); return; }
+        }
+        state.brands = state.brands.filter(b => b.id !== id);
+        saveLocalBackup();
         renderAll();
       });
     });
@@ -923,55 +1056,10 @@
     applyAuthScreenAndRole();
   }
 
-  function openEditCycleModal(code) {
-    const c = state.cycles.find(x => x.code === code);
-    if (!c) return;
-    document.getElementById("editCycleOriginalCode").value = c.code;
-    document.getElementById("editCycleCode").value = c.code;
-    document.getElementById("editCycleStart").value = c.startDate;
-    document.getElementById("editCycleEnd").value = c.endDate;
-    document.getElementById("editCycleStatus").value = c.status;
-    document.getElementById("editCycleModal").classList.add("open");
-  }
+  document.getElementById("btnCloseEditCycleModal").addEventListener("click", () => document.getElementById("editCycleModal").classList.remove("open"));
+  document.getElementById("btnCancelEditCycle").addEventListener("click", () => document.getElementById("editCycleModal").classList.remove("open"));
 
-  function closeEditCycleModal() { document.getElementById("editCycleModal").classList.remove("open"); }
-  document.getElementById("btnCloseEditCycleModal").addEventListener("click", closeEditCycleModal);
-  document.getElementById("btnCancelEditCycle").addEventListener("click", closeEditCycleModal);
-
-  function openEditBrandModal(brandId) {
-    const b = state.brands.find(x => x.id === brandId);
-    if (!b) return;
-    document.getElementById("editBrandId").value = b.id;
-    document.getElementById("editBrandName").value = b.name;
-    document.getElementById("editBrandRubro").value = b.rubro;
-    document.getElementById("editBrandLeader").value = b.isLeader ? "true" : "false";
-    document.getElementById("editBrandModal").classList.add("open");
-  }
-
-  function closeEditBrandModal() { document.getElementById("editBrandModal").classList.remove("open"); }
-  document.getElementById("btnCloseEditBrandModal").addEventListener("click", closeEditBrandModal);
-  document.getElementById("btnCancelEditBrand").addEventListener("click", closeEditBrandModal);
-
-  document.getElementById("editBrandForm").addEventListener("submit", e => {
-    e.preventDefault();
-    const id = document.getElementById("editBrandId").value;
-    const b = state.brands.find(x => x.id === id);
-    if (!b) return;
-    const name = document.getElementById("editBrandName").value.trim();
-    const rubro = document.getElementById("editBrandRubro").value.trim();
-    const isLeader = document.getElementById("editBrandLeader").value === "true";
-    if (!name || !rubro) return;
-    if (isLeader) state.brands.forEach(item => { item.isLeader = false; });
-    b.name = name;
-    b.rubro = rubro;
-    b.isLeader = isLeader;
-    saveState();
-    closeEditBrandModal();
-    toast("Emprendedor actualizado");
-    renderAll();
-  });
-
-  document.getElementById("editCycleForm").addEventListener("submit", e => {
+  document.getElementById("editCycleForm").addEventListener("submit", async e => {
     e.preventDefault();
     const orig = document.getElementById("editCycleOriginalCode").value;
     const c = state.cycles.find(x => x.code === orig);
@@ -981,90 +1069,113 @@
     c.startDate = document.getElementById("editCycleStart").value;
     c.endDate = document.getElementById("editCycleEnd").value;
     c.status = document.getElementById("editCycleStatus").value;
-    state.sales.forEach(s => { if (s.cycleCode === orig) s.cycleCode = nextCode; });
-    state.shifts.forEach(s => { if (s.cycleCode === orig) s.cycleCode = nextCode; });
     if (state.activeCycleCode === orig) state.activeCycleCode = nextCode;
-    saveState();
-    closeEditCycleModal();
+    try { await upsertCycleCloud(c); } catch (err) { toast("Error en nube: " + err.message); }
+    saveLocalBackup();
+    document.getElementById("editCycleModal").classList.remove("open");
+    await syncFromSupabase(nextCode);
     toast("Ciclo actualizado");
-    renderAll();
   });
 
-  document.getElementById("createCycleForm").addEventListener("submit", e => {
+  document.getElementById("createCycleForm").addEventListener("submit", async e => {
     e.preventDefault();
     const code = document.getElementById("newCycleCode").value.trim().toUpperCase();
     if (!code) return;
-    state.cycles.unshift({
+    const newCycle = {
       code,
       startDate: document.getElementById("newCycleStart").value,
       endDate: document.getElementById("newCycleEnd").value,
       status: document.getElementById("newCycleStatus").value,
       mode: "half_day",
-      holidays: []
-    });
+      holidays: [],
+      isActive: true
+    };
+    state.cycles.unshift(newCycle);
     state.activeCycleCode = code;
-    generateCycleShifts(code, "half_day");
-    saveState();
+    try { await upsertCycleCloud(newCycle); } catch (err) { toast("Error en nube: " + err.message); }
+    saveLocalBackup();
     e.target.reset();
     toast("Ciclo creado y activado");
     renderAll();
   });
 
-  document.getElementById("btnResetDemoData").addEventListener("click", () => {
-    localStorage.removeItem(STORAGE_KEY);
-    state = JSON.parse(JSON.stringify(defaultState));
-    state.cycles.forEach(c => generateCycleShifts(c.code, c.mode));
-    saveState();
-    toast("Datos demo restaurados");
+  document.getElementById("saleForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const row = {
+      id: "s_" + Date.now(),
+      cycle_code: state.activeCycleCode,
+      date: document.getElementById("saleDate").value,
+      shift: document.getElementById("saleShift").value,
+      brand_id: document.getElementById("saleBrand").value,
+      amount: Number(document.getElementById("saleAmount").value) || 0,
+      tickets: Number(document.getElementById("saleItems").value) || 1,
+      note: document.getElementById("saleNote").value.trim()
+    };
+    if (authClient && authUser) {
+      const { error } = await authClient.from("ventas_diarias").insert([row]);
+      if (error) { toast("Error al guardar venta: " + error.message); return; }
+    }
+    state.sales.unshift({
+      id: row.id, cycleCode: row.cycle_code, date: row.date, shift: row.shift,
+      brandId: row.brand_id, amount: row.amount, tickets: row.tickets, note: row.note
+    });
+    saveLocalBackup();
+    document.getElementById("saleAmount").value = "";
+    document.getElementById("saleNote").value = "";
+    toast("Venta registrada");
     renderAll();
   });
 
-  function buildConsolidatedReportData(cycleCode) {
-    const cycle = state.cycles.find(c => c.code === cycleCode) || { code: cycleCode, startDate: "", endDate: "", status: "" };
-    const sales = state.sales.filter(s => s.cycleCode === cycleCode);
-    const totalSales = sales.reduce((a, s) => a + Number(s.amount || 0), 0);
-    return { cycle, sales, totalSales };
-  }
-
-  document.getElementById("btnExportCycleExcel").addEventListener("click", () => {
-    const code = document.getElementById("adminReportCycleSelect").value;
-    const { cycle, sales, totalSales } = buildConsolidatedReportData(code);
-    const rows = [
-      ["Ciclo / Grupo", "Periodo", "Estado", "Total Ventas"],
-      [cycle.code, `${cycle.startDate} - ${cycle.endDate}`, cycle.status, totalSales],
-      [],
-      ["Fecha", "Jornada", "Emprendedor", "Rubro", "Tickets", "Monto", "Nota"],
-      ...sales.map(s => {
-        const b = brandById(s.brandId);
-        return [s.date, s.shift, b ? b.name : s.brandId, b ? b.rubro : "", s.tickets || 1, s.amount || 0, s.note || ""];
-      })
-    ];
-    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
-    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `informe-${code}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast("Informe Excel (.csv) descargado");
+  document.getElementById("btnGenerateShifts").addEventListener("click", async () => {
+    const c = state.cycles.find(x => x.code === state.activeCycleCode);
+    if (!c) return;
+    const built = generateCycleShiftsLocal(c.code, document.getElementById("shiftModeSelect").value);
+    saveLocalBackup();
+    try { await upsertCycleCloud(c); await upsertShiftsCloud(built); toast("Turnos sincronizados en nube"); }
+    catch (err) { toast("Error al sincronizar turnos: " + err.message); }
+    renderAll();
   });
 
-  document.getElementById("btnExportCyclePdf").addEventListener("click", () => window.print());
-
-  document.getElementById("btnExportCycleWord").addEventListener("click", () => {
-    const code = document.getElementById("adminReportCycleSelect").value;
-    const { cycle, sales, totalSales } = buildConsolidatedReportData(code);
-    const html = `<html><head><meta charset="utf-8"><title>Informe ${code}</title></head><body><h1>Informe Consolidado · ${cycle.code}</h1><p>Periodo: ${cycle.startDate} - ${cycle.endDate} · Estado: ${cycle.status}</p><p><strong>Total Ventas:</strong> ${money(totalSales)}</p><table border="1" cellpadding="6" cellspacing="0"><thead><tr><th>Fecha</th><th>Jornada</th><th>Emprendedor</th><th>Monto</th></tr></thead><tbody>${sales.map(s => `<tr><td>${s.date}</td><td>${s.shift}</td><td>${brandById(s.brandId).name}</td><td>${money(s.amount)}</td></tr>`).join("")}</tbody></table></body></html>`;
-    const blob = new Blob(["\ufeff" + html], { type: "application/msword;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `informe-${code}.doc`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast("Informe Word (.doc) descargado");
+  document.getElementById("btnSendShiftsToAdmin").addEventListener("click", async () => {
+    const changed = [];
+    state.shifts.forEach(sh => {
+      if (sh.cycleCode === state.activeCycleCode && sh.draftBrandId && sh.draftBrandId !== sh.brandId) {
+        sh.pendingBrandId = sh.draftBrandId;
+        changed.push(sh);
+      }
+      sh.draftBrandId = null;
+    });
+    saveLocalBackup();
+    try { await upsertShiftsCloud(changed); } catch (e) {}
+    toast(changed.length ? `Se enviaron ${changed.length} cambio(s) a administrador` : "No hay cambios en borrador");
+    renderAll();
   });
+
+  document.getElementById("brandForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const isLeader = document.getElementById("brandLeaderSelect").value === "true";
+    const newBrand = {
+      id: "b_" + Date.now(),
+      cycleCode: state.activeCycleCode,
+      name: document.getElementById("brandNameInput").value.trim(),
+      rubro: document.getElementById("brandRubroInput").value.trim(),
+      isLeader
+    };
+    if (isLeader) {
+      for (const b of getCycleBrands(state.activeCycleCode)) {
+        b.isLeader = false;
+        try { await upsertBrandCloud(b); } catch (err) {}
+      }
+    }
+    try { await upsertBrandCloud(newBrand); } catch (err) { toast("Error en nube: " + err.message); }
+    state.brands.push(newBrand);
+    saveLocalBackup();
+    e.target.reset();
+    toast("Emprendedor agregado");
+    renderAll();
+  });
+
+  document.getElementById("btnSyncNow").addEventListener("click", () => syncFromSupabase(state.activeCycleCode));
 
   document.querySelectorAll(".tab-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -1081,96 +1192,56 @@
   document.getElementById("posFilterBrand").addEventListener("change", renderAll);
   document.getElementById("posFilterShift").addEventListener("change", renderAll);
   document.getElementById("shiftMonthFilter").addEventListener("change", renderAll);
-  document.getElementById("btnAddHoliday").addEventListener("click", () => {
+  document.getElementById("btnAddHoliday").addEventListener("click", async () => {
     const iso = document.getElementById("holidayDateInput").value;
     const c = state.cycles.find(x => x.code === state.activeCycleCode);
     if (!iso || !c) return;
     c.holidays = c.holidays || [];
     if (!c.holidays.includes(iso)) {
       c.holidays.push(iso);
-      generateCycleShifts(c.code, c.mode);
-      saveState();
+      const built = generateCycleShiftsLocal(c.code, c.mode);
+      saveLocalBackup();
+      try { await upsertCycleCloud(c); await upsertShiftsCloud(built); } catch (e) {}
       toast("Feriado agregado");
       renderAll();
     }
   });
-  document.getElementById("btnGenerateShifts").addEventListener("click", () => {
-    const c = state.cycles.find(x => x.code === state.activeCycleCode);
-    if (!c) return;
-    generateCycleShifts(c.code, document.getElementById("shiftModeSelect").value);
-    saveState();
-    toast("Turnos regenerados");
-    renderAll();
-  });
   ["analyticsCycleSelect", "analyticsGranularity", "analyticsFromDate", "analyticsToDate"].forEach(id => {
     document.getElementById(id).addEventListener("change", renderAll);
   });
-  document.getElementById("btnAnalyticsCsv").addEventListener("click", () => document.getElementById("btnExportCycleExcel").click());
   document.getElementById("btnAnalyticsPdf").addEventListener("click", () => window.print());
+  document.getElementById("btnExportCyclePdf").addEventListener("click", () => window.print());
+  document.getElementById("btnAnalyticsCsv").addEventListener("click", () => document.getElementById("btnExportCycleExcel").click());
+  document.getElementById("btnExportCycleExcel").addEventListener("click", () => {
+    const code = document.getElementById("adminReportCycleSelect").value || state.activeCycleCode;
+    const sales = state.sales.filter(s => s.cycleCode === code);
+    const rows = [
+      ["Fecha", "Jornada", "Emprendedor", "Rubro", "Tickets", "Monto", "Nota"],
+      ...sales.map(s => {
+        const b = brandById(s.brandId);
+        return [s.date, s.shift, b ? b.name : s.brandId, b ? b.rubro : "", s.tickets || 1, s.amount || 0, s.note || ""];
+      })
+    ];
+    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `informe-${code}.csv`; a.click(); URL.revokeObjectURL(url);
+  });
+  document.getElementById("btnExportCycleWord").addEventListener("click", () => {
+    const code = document.getElementById("adminReportCycleSelect").value || state.activeCycleCode;
+    const sales = state.sales.filter(s => s.cycleCode === code);
+    const html = `<html><head><meta charset="utf-8"></head><body><h1>Informe ${code}</h1><table border="1" cellpadding="6"><tr><th>Fecha</th><th>Jornada</th><th>Monto</th></tr>${sales.map(s => `<tr><td>${s.date}</td><td>${s.shift}</td><td>${money(s.amount)}</td></tr>`).join("")}</table></body></html>`;
+    const blob = new Blob(["\ufeff" + html], { type: "application/msword;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `informe-${code}.doc`; a.click(); URL.revokeObjectURL(url);
+  });
   document.getElementById("btnCopyWhatsapp").addEventListener("click", () => {
     const txt = document.getElementById("whatsappPreviewBox").textContent;
     const ta = document.createElement("textarea");
-    ta.value = txt;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
+    ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
     toast("Resumen copiado");
-  });
-  document.getElementById("brandForm").addEventListener("submit", e => {
-    e.preventDefault();
-    const isLeader = document.getElementById("brandLeaderSelect").value === "true";
-    if (isLeader) state.brands.forEach(b => { b.isLeader = false; });
-    state.brands.push({
-      id: "b_" + Date.now(),
-      name: document.getElementById("brandNameInput").value.trim(),
-      rubro: document.getElementById("brandRubroInput").value.trim(),
-      isLeader
-    });
-    saveState();
-    e.target.reset();
-    toast("Emprendedor agregado");
-    renderAll();
-  });
-
-  document.getElementById("saleForm").addEventListener("submit", e => {
-    e.preventDefault();
-    state.sales.unshift({
-      id: "s_" + Date.now(),
-      cycleCode: state.activeCycleCode,
-      date: document.getElementById("saleDate").value,
-      shift: document.getElementById("saleShift").value,
-      brandId: document.getElementById("saleBrand").value,
-      amount: Number(document.getElementById("saleAmount").value) || 0,
-      tickets: Number(document.getElementById("saleItems").value) || 1,
-      note: document.getElementById("saleNote").value.trim()
-    });
-    saveState();
-    document.getElementById("saleAmount").value = "";
-    document.getElementById("saleNote").value = "";
-    toast("Venta registrada");
-    renderAll();
-  });
-
-  document.getElementById("btnSendShiftsToAdmin").addEventListener("click", () => {
-    let n = 0;
-    state.shifts.forEach(sh => {
-      if (sh.cycleCode === state.activeCycleCode && sh.draftBrandId && sh.draftBrandId !== sh.brandId) {
-        sh.pendingBrandId = sh.draftBrandId;
-        n++;
-      }
-      sh.draftBrandId = null;
-    });
-    saveState();
-    toast(n ? `Se enviaron ${n} cambio(s) a administrador` : "No hay cambios en borrador");
-    renderAll();
-  });
-
-  document.getElementById("btnPreviewDemoAccess").addEventListener("click", () => {
-    authUser = { email: "edgar.salinas@centrossercotec.cl", user_metadata: { role: "admin" } };
-    authRole = "admin";
-    toast("Vista previa demo (Admin) activa");
-    renderAll();
   });
 
   document.getElementById("authForm").addEventListener("submit", async e => {
@@ -1178,59 +1249,53 @@
     const errBox = document.getElementById("authErrorBox");
     const submitBtn = document.getElementById("btnSubmitAuth");
     errBox.style.display = "none";
-
     if (!authClient) {
-      errBox.textContent = "Cliente Supabase no disponible. Usa 'Ver vista previa demo' o recarga.";
+      errBox.textContent = "Cliente Supabase no disponible.";
       errBox.style.display = "block";
       return;
     }
-
     const email = document.getElementById("authEmailInput").value.trim();
     const password = document.getElementById("authPasswordInput").value;
-    const prevBtnText = submitBtn.textContent;
     submitBtn.disabled = true;
+    const prev = submitBtn.textContent;
     submitBtn.textContent = "Ingresando...";
-
     try {
       const { data, error } = await authClient.auth.signInWithPassword({ email, password });
-      if (error) {
-        errBox.textContent = error.message || "Credenciales inválidas.";
-        errBox.style.display = "block";
-        return;
-      }
+      if (error) { errBox.textContent = error.message; errBox.style.display = "block"; return; }
       authUser = data.user || null;
       authRole = resolveRole(authUser);
-      toast("Sesión iniciada");
       renderAll();
+      await syncFromSupabase();
+      toast("Sesión iniciada y sincronizada");
     } catch (err) {
-      errBox.textContent = (err && err.message) || "Error inesperado al iniciar sesión.";
+      errBox.textContent = err.message || "Error al iniciar sesión.";
       errBox.style.display = "block";
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = prevBtnText;
+      submitBtn.textContent = prev;
     }
   });
 
   document.getElementById("btnSignOutAuth").addEventListener("click", async () => {
     try { if (authClient) await authClient.auth.signOut(); } finally {
-      authUser = null;
-      authRole = "guest";
-      toast("Sesión cerrada");
+      authUser = null; authRole = "guest";
       renderAll();
     }
   });
 
   renderAll();
   if (authClient) {
-    authClient.auth.onAuthStateChange((_event, session) => {
+    authClient.auth.onAuthStateChange(async (_event, session) => {
       authUser = (session && session.user) || null;
       authRole = resolveRole(authUser);
       renderAll();
+      if (authUser) await syncFromSupabase();
     });
-    authClient.auth.getSession().then(({ data }) => {
+    authClient.auth.getSession().then(async ({ data }) => {
       authUser = (data && data.session && data.session.user) || null;
       authRole = resolveRole(authUser);
       renderAll();
+      if (authUser) await syncFromSupabase();
     }).catch(() => {});
   }
 })();
