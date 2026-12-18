@@ -472,6 +472,26 @@
   </div>
 </div>
 
+<!-- Modal para editar emprendedor -->
+<div id="editBrandModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="flex-between">
+      <h3 class="card-title">Editar Emprendedor</h3>
+      <button type="button" class="btn btn-sm" id="btnCloseEditBrandModal">✕</button>
+    </div>
+    <form id="editBrandForm" class="mt-3" style="display:flex;flex-direction:column;gap:12px;">
+      <input type="hidden" id="editBrandId" />
+      <div class="field"><label for="editBrandName">Nombre / Marca</label><input id="editBrandName" type="text" required /></div>
+      <div class="field"><label for="editBrandRubro">Rubro</label><input id="editBrandRubro" type="text" required /></div>
+      <div class="field"><label for="editBrandLeader">Rol</label><select id="editBrandLeader"><option value="false">Emprendedor/a</option><option value="true">Líder del Grupo</option></select></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn" id="btnCancelEditBrand">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar cambios</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -877,8 +897,12 @@
     });
 
     document.getElementById("adminBrandsBody").innerHTML = state.brands.map(b =>
-      `<tr><td><strong>${b.name}</strong></td><td><span class="badge badge-rubro">${b.rubro}</span></td><td>${b.isLeader ? '<span class="badge badge-leader">★ Líder</span>' : `<button type="button" class="btn btn-sm" data-leader="${b.id}">Hacer líder</button>`}</td><td><button type="button" class="btn btn-sm btn-danger-soft" data-del-brand="${b.id}">Quitar</button></td></tr>`
+      `<tr><td><strong>${b.name}</strong></td><td><span class="badge badge-rubro">${b.rubro}</span></td><td>${b.isLeader ? '<span class="badge badge-leader">★ Líder</span>' : `<button type="button" class="btn btn-sm" data-leader="${b.id}">Hacer líder</button>`}</td><td style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" data-edit-brand="${b.id}">Editar</button><button type="button" class="btn btn-sm btn-danger-soft" data-del-brand="${b.id}">Quitar</button></td></tr>`
     ).join("");
+
+    document.querySelectorAll("[data-edit-brand]").forEach(btn => {
+      btn.addEventListener("click", () => openEditBrandModal(btn.dataset.editBrand));
+    });
 
     document.querySelectorAll("[data-leader]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -913,6 +937,39 @@
   function closeEditCycleModal() { document.getElementById("editCycleModal").classList.remove("open"); }
   document.getElementById("btnCloseEditCycleModal").addEventListener("click", closeEditCycleModal);
   document.getElementById("btnCancelEditCycle").addEventListener("click", closeEditCycleModal);
+
+  function openEditBrandModal(brandId) {
+    const b = state.brands.find(x => x.id === brandId);
+    if (!b) return;
+    document.getElementById("editBrandId").value = b.id;
+    document.getElementById("editBrandName").value = b.name;
+    document.getElementById("editBrandRubro").value = b.rubro;
+    document.getElementById("editBrandLeader").value = b.isLeader ? "true" : "false";
+    document.getElementById("editBrandModal").classList.add("open");
+  }
+
+  function closeEditBrandModal() { document.getElementById("editBrandModal").classList.remove("open"); }
+  document.getElementById("btnCloseEditBrandModal").addEventListener("click", closeEditBrandModal);
+  document.getElementById("btnCancelEditBrand").addEventListener("click", closeEditBrandModal);
+
+  document.getElementById("editBrandForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const id = document.getElementById("editBrandId").value;
+    const b = state.brands.find(x => x.id === id);
+    if (!b) return;
+    const name = document.getElementById("editBrandName").value.trim();
+    const rubro = document.getElementById("editBrandRubro").value.trim();
+    const isLeader = document.getElementById("editBrandLeader").value === "true";
+    if (!name || !rubro) return;
+    if (isLeader) state.brands.forEach(item => { item.isLeader = false; });
+    b.name = name;
+    b.rubro = rubro;
+    b.isLeader = isLeader;
+    saveState();
+    closeEditBrandModal();
+    toast("Emprendedor actualizado");
+    renderAll();
+  });
 
   document.getElementById("editCycleForm").addEventListener("submit", e => {
     e.preventDefault();
