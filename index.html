@@ -1101,8 +1101,7 @@
 
   document.getElementById("saleForm").addEventListener("submit", async e => {
     e.preventDefault();
-    const row = {
-      id: "s_" + Date.now(),
+    const payload = {
       cycle_code: state.activeCycleCode,
       date: document.getElementById("saleDate").value,
       shift: document.getElementById("saleShift").value,
@@ -1111,13 +1110,21 @@
       tickets: Number(document.getElementById("saleItems").value) || 1,
       note: document.getElementById("saleNote").value.trim()
     };
+    let savedId = "s_" + Date.now();
     if (authClient && authUser) {
-      const { error } = await authClient.from("ventas_diarias").insert([row]);
+      const { data, error } = await authClient
+        .from("ventas_diarias")
+        .insert([payload])
+        .select("id")
+        .single();
       if (error) { toast("Error al guardar venta: " + error.message); return; }
+      if (data && data.id !== undefined && data.id !== null) {
+        savedId = String(data.id);
+      }
     }
     state.sales.unshift({
-      id: row.id, cycleCode: row.cycle_code, date: row.date, shift: row.shift,
-      brandId: row.brand_id, amount: row.amount, tickets: row.tickets, note: row.note
+      id: savedId, cycleCode: payload.cycle_code, date: payload.date, shift: payload.shift,
+      brandId: payload.brand_id, amount: payload.amount, tickets: payload.tickets, note: payload.note
     });
     saveLocalBackup();
     document.getElementById("saleAmount").value = "";
