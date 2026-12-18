@@ -241,6 +241,7 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button class="btn btn-sm" id="btnAutoSaveToggle" type="button" aria-pressed="false">Auto-guardado: OFF</button>
         <button class="btn btn-sm" id="btnSyncNow" type="button">Sincronizar</button>
         <button class="btn btn-sm" id="btnSignOutAuth" type="button">Cerrar sesión</button>
       </div>
@@ -429,12 +430,79 @@
           <table><thead><tr><th>Emprendedor</th><th>Rubro</th><th>Rol</th><th>Acción</th></tr></thead><tbody id="adminBrandsBody"></tbody></table>
         </div>
       </div>
+
+      <!-- Estadísticas dinámicas del ciclo/grupo seleccionado -->
+      <div class="card mt-4" id="adminCycleStatsCard">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Estadísticas Ejecutivas del Ciclo / Grupo</h2>
+            <p class="card-desc">Indicadores dinámicos según el ciclo seleccionado y filtros de jornada, fecha o emprendedor.</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label for="adminStatCycleSelect">Ciclo / Grupo</label><select id="adminStatCycleSelect"></select></div>
+          <div class="field"><label for="adminStatShiftSelect">Jornada</label><select id="adminStatShiftSelect"><option value="">AM y PM</option><option value="AM">Solo AM</option><option value="PM">Solo PM</option></select></div>
+          <div class="field"><label for="adminStatBrandSelect">Emprendedor</label><select id="adminStatBrandSelect"><option value="">Todos</option></select></div>
+          <div class="field"><label for="adminStatFromDate">Desde</label><input type="date" id="adminStatFromDate" /></div>
+          <div class="field"><label for="adminStatToDate">Hasta</label><input type="date" id="adminStatToDate" /></div>
+        </div>
+        <div class="grid-4 mt-4">
+          <div class="kpi"><div class="kpi-label">Facturación Filtrada</div><div class="kpi-value" id="admStatSales">$0</div><div class="kpi-sub" id="admStatTxCount">0 ventas</div></div>
+          <div class="kpi"><div class="kpi-label">Tickets / Ticket Prom.</div><div class="kpi-value" id="admStatTickets">0</div><div class="kpi-sub" id="admStatAvgTicket">Prom: $0</div></div>
+          <div class="kpi"><div class="kpi-label">Cobertura de Turnos</div><div class="kpi-value" id="admStatShiftCov">0%</div><div class="kpi-sub" id="admStatShiftDetail">0 / 0 cumplidos</div></div>
+          <div class="kpi"><div class="kpi-label">Marca Líder en Filtro</div><div class="kpi-value" id="admStatTopBrand" style="font-size:17px;">—</div><div class="kpi-sub" id="admStatTopAmount">$0</div></div>
+        </div>
+        <div class="table-wrap mt-4">
+          <table>
+            <thead><tr><th>Emprendedor</th><th>Rubro</th><th class="num">Turnos</th><th class="num">Ventas</th><th class="num">Tickets</th><th class="num">Total</th></tr></thead>
+            <tbody id="adminStatBreakdownBody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
   </main>
 
   <footer class="site-footer">
     Sistema Piloto · CDN La Serena · Contacto edgar.salinas@centrossercotec.cl
   </footer>
+</div>
+
+<!-- Modal para editar emprendedor -->
+<div id="editBrandModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="flex-between">
+      <h3 class="card-title">Editar Emprendedor</h3>
+      <button type="button" class="btn btn-sm" id="btnCloseEditBrandModal">✕</button>
+    </div>
+    <form id="editBrandForm" class="mt-3" style="display:flex;flex-direction:column;gap:12px;">
+      <input type="hidden" id="editBrandId" />
+      <div class="field"><label for="editBrandName">Nombre / Marca</label><input id="editBrandName" type="text" required /></div>
+      <div class="field"><label for="editBrandRubro">Rubro</label><input id="editBrandRubro" type="text" required /></div>
+      <div class="field"><label for="editBrandLeader">Rol</label><select id="editBrandLeader"><option value="false">Emprendedor/a</option><option value="true">Líder del Grupo</option></select></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn" id="btnCancelEditBrand">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar cambios</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal de sincronización antes de cerrar sesión -->
+<div id="logoutSyncModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="flex-between">
+      <h3 class="card-title">Sincronizar antes de cerrar sesión</h3>
+      <button type="button" class="btn btn-sm" id="btnCloseLogoutModal">✕</button>
+    </div>
+    <p class="card-desc mt-3">
+      ¿Deseas sincronizar los cambios en la nube antes de salir? También puedes activar el guardado automático cada 30 segundos.
+    </p>
+    <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px;">
+      <button type="button" class="btn" id="btnEnableAutoSaveAndLogout">Activar auto-guardado y salir</button>
+      <button type="button" class="btn btn-danger-soft" id="btnLogoutWithoutSync">Salir sin sincronizar</button>
+      <button type="button" class="btn btn-primary" id="btnSyncAndLogout">Sincronizar y salir</button>
+    </div>
+  </div>
 </div>
 
 <div id="editCycleModal" class="modal-backdrop" role="dialog" aria-modal="true">
@@ -479,6 +547,10 @@
   let authRole = "guest";
   let selectedShiftId = null;
   let syncInFlight = false;
+  let autoSaveTimer = null;
+  const AUTO_SAVE_KEY = "valles_estrellas_autosave_v1";
+  let autoSaveEnabled = false;
+  try { autoSaveEnabled = localStorage.getItem(AUTO_SAVE_KEY) === "1"; } catch (e) {}
 
   const defaultState = {
     activeCycleCode: "CICLO-DIC26-MAR27",
@@ -1026,8 +1098,20 @@
     });
 
     document.getElementById("adminBrandsBody").innerHTML = brands.map(b =>
-      `<tr><td><strong>${b.name}</strong></td><td><span class="badge badge-rubro">${b.rubro}</span></td><td>${b.isLeader ? '<span class="badge badge-leader">★ Líder</span>' : `<button type="button" class="btn btn-sm" data-leader="${b.id}">Hacer líder</button>`}</td><td><button type="button" class="btn btn-sm btn-danger-soft" data-del-brand="${b.id}">Quitar</button></td></tr>`
+      `<tr><td><strong>${b.name}</strong></td><td><span class="badge badge-rubro">${b.rubro}</span></td><td>${b.isLeader ? '<span class="badge badge-leader">★ Líder</span>' : `<button type="button" class="btn btn-sm" data-leader="${b.id}">Hacer líder</button>`}</td><td style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" data-edit-brand="${b.id}">Editar</button><button type="button" class="btn btn-sm btn-danger-soft" data-del-brand="${b.id}">Quitar</button></td></tr>`
     ).join("");
+
+    document.querySelectorAll("[data-edit-brand]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const b = brands.find(x => x.id === btn.dataset.editBrand);
+        if (!b) return;
+        document.getElementById("editBrandId").value = b.id;
+        document.getElementById("editBrandName").value = b.name;
+        document.getElementById("editBrandRubro").value = b.rubro;
+        document.getElementById("editBrandLeader").value = b.isLeader ? "true" : "false";
+        document.getElementById("editBrandModal").classList.add("open");
+      });
+    });
 
     document.querySelectorAll("[data-leader]").forEach(btn => {
       btn.addEventListener("click", async () => {
@@ -1054,27 +1138,212 @@
     });
 
     applyAuthScreenAndRole();
+    renderAdminExecutiveStats();
+    updateAutoSaveButtonUI();
   }
 
-  document.getElementById("btnCloseEditCycleModal").addEventListener("click", () => document.getElementById("editCycleModal").classList.remove("open"));
-  document.getElementById("btnCancelEditCycle").addEventListener("click", () => document.getElementById("editCycleModal").classList.remove("open"));
+  function getAdminFilteredStats() {
+    const statCycleSel = document.getElementById("adminStatCycleSelect");
+    const prevC = statCycleSel.value;
+    statCycleSel.innerHTML = state.cycles.map(c => `<option value="${c.code}">${c.code}</option>`).join("");
+    const code = state.cycles.some(c => c.code === prevC) ? prevC : state.activeCycleCode;
+    statCycleSel.value = code;
 
-  document.getElementById("editCycleForm").addEventListener("submit", async e => {
+    const brands = getCycleBrands(code);
+    const bSel = document.getElementById("adminStatBrandSelect");
+    const prevB = bSel.value;
+    bSel.innerHTML = `<option value="">Todos</option>` + brands.map(b => `<option value="${b.id}">${b.name}</option>`).join("");
+    bSel.value = brands.some(b => b.id === prevB) ? prevB : "";
+
+    const shiftFilter = document.getElementById("adminStatShiftSelect").value;
+    const brandFilter = bSel.value;
+    const fromDate = document.getElementById("adminStatFromDate").value;
+    const toDate = document.getElementById("adminStatToDate").value;
+
+    const sales = state.sales.filter(s =>
+      s.cycleCode === code &&
+      (!shiftFilter || s.shift === shiftFilter) &&
+      (!brandFilter || s.brandId === brandFilter) &&
+      (!fromDate || s.date >= fromDate) &&
+      (!toDate || s.date <= toDate)
+    );
+    const shifts = state.shifts.filter(s =>
+      s.cycleCode === code &&
+      (!shiftFilter || s.shift === shiftFilter) &&
+      (!brandFilter || s.brandId === brandFilter) &&
+      (!fromDate || s.date >= fromDate) &&
+      (!toDate || s.date <= toDate)
+    );
+
+    const totalSales = sales.reduce((a, s) => a + Number(s.amount || 0), 0);
+    const totalTickets = sales.reduce((a, s) => a + Number(s.tickets || 1), 0);
+    const avgTicket = totalTickets ? Math.round(totalSales / totalTickets) : 0;
+    const doneShifts = shifts.filter(sh => sales.some(sl => sl.brandId === sh.brandId && sl.date === sh.date && sl.shift === sh.shift)).length;
+    const covPct = shifts.length ? Math.round((doneShifts / shifts.length) * 100) : 0;
+
+    const breakdown = brands
+      .filter(b => !brandFilter || b.id === brandFilter)
+      .map(b => {
+        const bSales = sales.filter(s => s.brandId === b.id);
+        const bShifts = shifts.filter(s => s.brandId === b.id);
+        const sum = bSales.reduce((a, x) => a + Number(x.amount || 0), 0);
+        const tix = bSales.reduce((a, x) => a + Number(x.tickets || 1), 0);
+        return { brand: b, shiftsCount: bShifts.length, salesCount: bSales.length, tickets: tix, total: sum };
+      })
+      .sort((a, b) => b.total - a.total);
+
+    return { code, shiftFilter, brandFilter, fromDate, toDate, sales, shifts, totalSales, totalTickets, avgTicket, doneShifts, covPct, breakdown };
+  }
+
+  function renderAdminExecutiveStats() {
+    const st = getAdminFilteredStats();
+    document.getElementById("admStatSales").textContent = money(st.totalSales);
+    document.getElementById("admStatTxCount").textContent = st.sales.length + " ventas";
+    document.getElementById("admStatTickets").textContent = String(st.totalTickets);
+    document.getElementById("admStatAvgTicket").textContent = "Prom: " + money(st.avgTicket);
+    document.getElementById("admStatShiftCov").textContent = st.covPct + "%";
+    document.getElementById("admStatShiftDetail").textContent = `${st.doneShifts} / ${st.shifts.length} cumplidos`;
+    const top = st.breakdown[0];
+    document.getElementById("admStatTopBrand").textContent = top && top.total > 0 ? top.brand.name : "—";
+    document.getElementById("admStatTopAmount").textContent = top ? money(top.total) : "$0";
+
+    document.getElementById("adminStatBreakdownBody").innerHTML = st.breakdown.map(row =>
+      `<tr><td><strong>${row.brand.name}</strong></td><td><span class="badge badge-rubro">${row.brand.rubro}</span></td><td class="num">${row.shiftsCount}</td><td class="num">${row.salesCount}</td><td class="num">${row.tickets}</td><td class="num"><strong>${money(row.total)}</strong></td></tr>`
+    ).join("") || `<tr><td colspan="6" class="muted">Sin datos para los filtros seleccionados.</td></tr>`;
+  }
+
+  function updateAutoSaveButtonUI() {
+    const btn = document.getElementById("btnAutoSaveToggle");
+    if (!btn) return;
+    btn.setAttribute("aria-pressed", autoSaveEnabled ? "true" : "false");
+    btn.textContent = autoSaveEnabled ? "Auto-guardado: ON (30s)" : "Auto-guardado: OFF";
+  }
+
+  function configureAutoSaveLoop() {
+    if (autoSaveTimer) {
+      clearInterval(autoSaveTimer);
+      autoSaveTimer = null;
+    }
+    if (autoSaveEnabled) {
+      autoSaveTimer = setInterval(async () => {
+        if (authClient && authUser && !syncInFlight) {
+          await syncFromSupabase(state.activeCycleCode);
+        }
+      }, 30000);
+    }
+    updateAutoSaveButtonUI();
+  }
+
+  document.getElementById("btnAutoSaveToggle").addEventListener("click", async () => {
+    autoSaveEnabled = !autoSaveEnabled;
+    try { localStorage.setItem(AUTO_SAVE_KEY, autoSaveEnabled ? "1" : "0"); } catch (e) {}
+    configureAutoSaveLoop();
+    toast(autoSaveEnabled ? "Guardado automático activado (cada 30s)" : "Guardado automático desactivado");
+    if (autoSaveEnabled && authClient && authUser) {
+      await syncFromSupabase(state.activeCycleCode);
+    }
+  });
+
+  document.getElementById("btnCloseEditBrandModal").addEventListener("click", () => document.getElementById("editBrandModal").classList.remove("open"));
+  document.getElementById("btnCancelEditBrand").addEventListener("click", () => document.getElementById("editBrandModal").classList.remove("open"));
+
+  document.getElementById("editBrandForm").addEventListener("submit", async e => {
     e.preventDefault();
-    const orig = document.getElementById("editCycleOriginalCode").value;
-    const c = state.cycles.find(x => x.code === orig);
-    if (!c) return;
-    const nextCode = document.getElementById("editCycleCode").value.trim().toUpperCase();
-    c.code = nextCode;
-    c.startDate = document.getElementById("editCycleStart").value;
-    c.endDate = document.getElementById("editCycleEnd").value;
-    c.status = document.getElementById("editCycleStatus").value;
-    if (state.activeCycleCode === orig) state.activeCycleCode = nextCode;
-    try { await upsertCycleCloud(c); } catch (err) { toast("Error en nube: " + err.message); }
+    const id = document.getElementById("editBrandId").value;
+    const b = state.brands.find(x => x.id === id);
+    if (!b) return;
+    const name = document.getElementById("editBrandName").value.trim();
+    const rubro = document.getElementById("editBrandRubro").value.trim();
+    const isLeader = document.getElementById("editBrandLeader").value === "true";
+    if (!name || !rubro) return;
+    if (isLeader) {
+      for (const item of getCycleBrands(b.cycleCode)) {
+        item.isLeader = false;
+        try { await upsertBrandCloud(item); } catch (err) {}
+      }
+    }
+    b.name = name;
+    b.rubro = rubro;
+    b.isLeader = isLeader;
+    try { await upsertBrandCloud(b); } catch (err) { toast("Error en nube: " + err.message); }
     saveLocalBackup();
-    document.getElementById("editCycleModal").classList.remove("open");
-    await syncFromSupabase(nextCode);
-    toast("Ciclo actualizado");
+    document.getElementById("editBrandModal").classList.remove("open");
+    toast("Emprendedor actualizado");
+    renderAll();
+  });
+
+  ["adminStatCycleSelect", "adminStatShiftSelect", "adminStatBrandSelect", "adminStatFromDate", "adminStatToDate"].forEach(id => {
+    document.getElementById(id).addEventListener("change", renderAdminExecutiveStats);
+  });
+
+  function buildExecutiveReportHTML(st, cycleObj) {
+    const rowsHtml = st.breakdown.map(r =>
+      `<tr><td>${r.brand.name}</td><td>${r.brand.rubro}</td><td style="text-align:right;">${r.shiftsCount}</td><td style="text-align:right;">${r.salesCount}</td><td style="text-align:right;">${r.tickets}</td><td style="text-align:right;"><strong>${money(r.total)}</strong></td></tr>`
+    ).join("");
+    return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Reporte Ejecutivo ${st.code}</title><style>
+      body{font-family:Inter,Arial,sans-serif;margin:28px;color:#0f172a;background:#fff;}
+      .banner{background:linear-gradient(135deg,#0f766e,#115e59);color:#fff;padding:22px 26px;border-radius:14px;}
+      .banner h1{margin:0;font-size:22px;} .banner p{margin:6px 0 0;opacity:.9;font-size:13px;}
+      .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0;}
+      .kpi{border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#f8fafc;}
+      .kpi small{color:#64748b;font-weight:700;text-transform:uppercase;font-size:10px;}
+      .kpi strong{display:block;font-size:18px;margin-top:4px;}
+      table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12.5px;}
+      th{background:#0f172a;color:#fff;padding:9px 10px;text-align:left;}
+      td{padding:8px 10px;border-bottom:1px solid #e2e8f0;}
+      .foot{margin-top:20px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:10px;}
+    </style></head><body>
+      <div class="banner"><h1>Reporte Ejecutivo · ${st.code}</h1><p>Valles y Estrellas · Periodo: ${cycleObj ? cycleObj.startDate + " – " + cycleObj.endDate : ""} · Filtro Jornada: ${st.shiftFilter || "AM/PM"}</p></div>
+      <div class="kpis">
+        <div class="kpi"><small>Ventas Filtradas</small><strong>${money(st.totalSales)}</strong></div>
+        <div class="kpi"><small>Tickets</small><strong>${st.totalTickets}</strong></div>
+        <div class="kpi"><small>Ticket Promedio</small><strong>${money(st.avgTicket)}</strong></div>
+        <div class="kpi"><small>Cobertura Turnos</small><strong>${st.covPct}%</strong></div>
+      </div>
+      <table><thead><tr><th>Emprendedor</th><th>Rubro</th><th style="text-align:right;">Turnos</th><th style="text-align:right;">Ventas</th><th style="text-align:right;">Tickets</th><th style="text-align:right;">Total</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+      <div class="foot">Sistema Piloto · CDN La Serena · Generado el ${new Date().toLocaleString("es-CL")}</div>
+    </body></html>`;
+  }
+
+  document.getElementById("btnExportCycleExcel").addEventListener("click", () => {
+    const st = getAdminFilteredStats();
+    const cycleObj = state.cycles.find(c => c.code === st.code);
+    const rows = [
+      ["REPORTE EJECUTIVO VALLES Y ESTRELLAS"],
+      ["Ciclo / Grupo", st.code, "Periodo", cycleObj ? `${cycleObj.startDate} - ${cycleObj.endDate}` : ""],
+      ["Total Ventas", st.totalSales, "Tickets", st.totalTickets, "Ticket Promedio", st.avgTicket, "Cobertura Turnos %", st.covPct],
+      [],
+      ["Emprendedor", "Rubro", "Turnos", "Ventas", "Tickets", "Total CLP"],
+      ...st.breakdown.map(r => [r.brand.name, r.brand.rubro, r.shiftsCount, r.salesCount, r.tickets, r.total])
+    ];
+    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `reporte-ejecutivo-${st.code}.csv`; a.click(); URL.revokeObjectURL(url);
+    toast("Informe Excel ejecutivo descargado");
+  });
+
+  document.getElementById("btnExportCycleWord").addEventListener("click", () => {
+    const st = getAdminFilteredStats();
+    const cycleObj = state.cycles.find(c => c.code === st.code);
+    const html = buildExecutiveReportHTML(st, cycleObj);
+    const blob = new Blob(["\ufeff" + html], { type: "application/msword;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `reporte-ejecutivo-${st.code}.doc`; a.click(); URL.revokeObjectURL(url);
+    toast("Informe Word ejecutivo descargado");
+  });
+
+  document.getElementById("btnExportCyclePdf").addEventListener("click", () => {
+    const st = getAdminFilteredStats();
+    const cycleObj = state.cycles.find(c => c.code === st.code);
+    const win = window.open("", "_blank");
+    if (!win) { window.print(); return; }
+    win.document.write(buildExecutiveReportHTML(st, cycleObj));
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 250);
   });
 
   document.getElementById("createCycleForm").addEventListener("submit", async e => {
@@ -1101,14 +1370,24 @@
 
   document.getElementById("saleForm").addEventListener("submit", async e => {
     e.preventDefault();
+    const brandId = document.getElementById("saleBrand").value;
+    const brandObj = brandById(brandId);
+    const noteText = document.getElementById("saleNote").value.trim();
+    const amountNum = Number(document.getElementById("saleAmount").value) || 0;
+    const dateVal = document.getElementById("saleDate").value;
+
     const payload = {
       cycle_code: state.activeCycleCode,
-      date: document.getElementById("saleDate").value,
+      date: dateVal,
+      fecha: dateVal,
       shift: document.getElementById("saleShift").value,
-      brand_id: document.getElementById("saleBrand").value,
-      amount: Number(document.getElementById("saleAmount").value) || 0,
+      brand_id: brandId,
+      marca: (brandObj && brandObj.name) || brandId,
+      producto: noteText || "Venta POS",
+      amount: amountNum,
+      monto: amountNum,
       tickets: Number(document.getElementById("saleItems").value) || 1,
-      note: document.getElementById("saleNote").value.trim()
+      note: noteText
     };
     let savedId = "s_" + Date.now();
     if (authClient && authUser) {
@@ -1249,47 +1528,47 @@
     const ta = document.createElement("textarea");
     ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
     toast("Resumen copiado");
-  });
-
-  document.getElementById("authForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    const errBox = document.getElementById("authErrorBox");
-    const submitBtn = document.getElementById("btnSubmitAuth");
-    errBox.style.display = "none";
-    if (!authClient) {
-      errBox.textContent = "Cliente Supabase no disponible.";
-      errBox.style.display = "block";
-      return;
-    }
-    const email = document.getElementById("authEmailInput").value.trim();
-    const password = document.getElementById("authPasswordInput").value;
-    submitBtn.disabled = true;
-    const prev = submitBtn.textContent;
-    submitBtn.textContent = "Ingresando...";
-    try {
-      const { data, error } = await authClient.auth.signInWithPassword({ email, password });
-      if (error) { errBox.textContent = error.message; errBox.style.display = "block"; return; }
-      authUser = data.user || null;
-      authRole = resolveRole(authUser);
-      renderAll();
-      await syncFromSupabase();
-      toast("Sesión iniciada y sincronizada");
-    } catch (err) {
-      errBox.textContent = err.message || "Error al iniciar sesión.";
-      errBox.style.display = "block";
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = prev;
-    }
-  });
-
-  document.getElementById("btnSignOutAuth").addEventListener("click", async () => {
+  async function executeSignOut() {
     try { if (authClient) await authClient.auth.signOut(); } finally {
       authUser = null; authRole = "guest";
+      document.getElementById("logoutSyncModal").classList.remove("open");
+      toast("Sesión cerrada");
       renderAll();
     }
+  }
+
+  document.getElementById("btnSignOutAuth").addEventListener("click", () => {
+    if (autoSaveEnabled) {
+      executeSignOut();
+      return;
+    }
+    document.getElementById("logoutSyncModal").classList.add("open");
   });
 
+  document.getElementById("btnCloseLogoutModal").addEventListener("click", () => {
+    document.getElementById("logoutSyncModal").classList.remove("open");
+  });
+
+  document.getElementById("btnLogoutWithoutSync").addEventListener("click", () => {
+    executeSignOut();
+  });
+
+  document.getElementById("btnSyncAndLogout").addEventListener("click", async () => {
+    saveLocalBackup();
+    await syncFromSupabase(state.activeCycleCode);
+    await executeSignOut();
+  });
+
+  document.getElementById("btnEnableAutoSaveAndLogout").addEventListener("click", async () => {
+    autoSaveEnabled = true;
+    try { localStorage.setItem(AUTO_SAVE_KEY, "1"); } catch (e) {}
+    configureAutoSaveLoop();
+    saveLocalBackup();
+    await syncFromSupabase(state.activeCycleCode);
+    await executeSignOut();
+  });
+
+  configureAutoSaveLoop();
   renderAll();
   if (authClient) {
     authClient.auth.onAuthStateChange(async (_event, session) => {
