@@ -1,701 +1,11 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8" />
+<!-- ... existing code ... -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Valles y Estrellas — Gestión de Ciclos, Turnos y Ventas</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     --bg: #f4f6f8;
-    --surface: #ffffff;
-    --surface-2: #f8fafc;
-    --border: #e2e8f0;
-    --text: #0f172a;
-    --muted: #64748b;
-    --primary: #0f766e;
-    --primary-hover: #115e59;
-    --primary-soft: #f0fdfa;
-    --accent: #d97706;
-    --accent-soft: #fffbeb;
-    --success: #15803d;
-    --success-soft: #f0fdf4;
-    --warning: #b45309;
-    --warning-soft: #fffbeb;
-    --danger: #b91c1c;
-    --danger-soft: #fef2f2;
-    --leader: #92400e;
-    --leader-soft: #fef3c7;
-    --radius: 14px;
-    --radius-sm: 9px;
-    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
-  }
-
-  * {
-    box-sizing: border-box;
-  }
-
-  body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.45;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  /* Encabezado superior negro con letras blancas */
-  .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    background: #09090b;
-    color: #ffffff;
-    border-bottom: 1px solid #27272a;
-  }
-
-  .topbar-inner {
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 12px 16px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .brand-block {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-  }
-
-  .brand-logo-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 10px;
-    border-radius: 12px;
-    background: #111114;
-    border: 1px solid #27272a;
-    flex-shrink: 0;
-  }
-
-  .brand-logo-svg {
-    width: 36px;
-    height: 36px;
-    display: block;
-    flex-shrink: 0;
-  }
-
-  .brand-title {
-    margin: 0;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: #ffffff;
-  }
-
-  .brand-sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin-top: 3px;
-    font-size: 12px;
-    color: #cbd5e1;
-  }
-
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 9px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 600;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--text);
-  }
-
-  .topbar .pill {
-    background: #18181b;
-    border-color: #3f3f46;
-    color: #f8fafc;
-  }
-
-  .pill.cycle {
-    background: var(--primary-soft);
-    border-color: #99f6e4;
-    color: var(--primary);
-  }
-
-  .topbar .pill.cycle {
-    background: rgba(15, 118, 110, 0.22);
-    border-color: rgba(45, 212, 191, 0.45);
-    color: #99f6e4;
-  }
-
-  .pill.ok {
-    background: var(--success-soft);
-    border-color: #bbf7d0;
-    color: var(--success);
-  }
-
-  .topbar .pill.ok {
-    background: rgba(21, 128, 61, 0.22);
-    border-color: rgba(74, 222, 128, 0.4);
-    color: #86efac;
-  }
-
-  .pill.warn {
-    background: var(--warning-soft);
-    border-color: #fde68a;
-    color: var(--warning);
-  }
-
-  .topbar .pill.warn {
-    background: rgba(217, 119, 6, 0.22);
-    border-color: rgba(251, 191, 36, 0.45);
-    color: #fcd34d;
-  }
-
-  .topbar-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .topbar .btn {
-    background: #18181b;
-    border-color: #3f3f46;
-    color: #ffffff;
-  }
-
-  .topbar .btn:hover:not(:disabled) {
-    background: #27272a;
-    border-color: #52525b;
-  }
-
-  .topbar .btn-danger-soft {
-    background: rgba(185, 28, 28, 0.2);
-    border-color: rgba(248, 113, 113, 0.45);
-    color: #fca5a5;
-  }
-
-  /* Pestañas de navegación */
-  .nav-bar {
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 0 16px 10px;
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .nav-bar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .tab-btn {
-    appearance: none;
-    border: 1px solid transparent;
-    background: transparent;
-    color: #d4d4d8;
-    font-weight: 600;
-    font-size: 13.5px;
-    padding: 8px 14px;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    transition: all 0.15s ease;
-  }
-
-  .tab-btn:hover {
-    background: #18181b;
-    color: #ffffff;
-  }
-
-  .tab-btn.active {
-    background: #ffffff;
-    color: #09090b;
-    border-color: #ffffff;
-  }
-
-  .badge-count {
-    background: var(--accent);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 999px;
-  }
-
-  /* Contenedor principal */
-  .container {
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 18px 16px 36px;
-  }
-
-  .view-section {
-    display: none;
-  }
-
-  .view-section.active {
-    display: block;
-    animation: fadeIn 0.18s ease;
-  }
-
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(3px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  /* Tarjetas y grillas */
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 18px;
-    box-shadow: var(--shadow);
-  }
-
-  .card + .card {
-    margin-top: 16px;
-  }
-
-  .card-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 14px;
-  }
-
-  .card-title {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-  }
-
-  .card-desc {
-    margin: 3px 0 0;
-    font-size: 13px;
-    color: var(--muted);
-  }
-
-  .grid-2 {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-
-  .grid-3 {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-  }
-
-  .grid-4 {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-  }
-
-  @media (max-width: 980px) {
-    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-
-  @media (max-width: 720px) {
-    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
-    .card { padding: 14px; border-radius: 12px; }
-  }
-
-  /* Indicadores KPI */
-  .kpi {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 15px 16px;
-    box-shadow: var(--shadow);
-  }
-
-  .kpi-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-  }
-
-  .kpi-value {
-    margin-top: 6px;
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-  }
-
-  .kpi-sub {
-    margin-top: 4px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-
-  /* Formularios */
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 12px;
-  }
-
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .field label {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .field input,
-  .field select,
-  .field textarea {
-    width: 100%;
-    padding: 9px 11px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: #fff;
-    color: var(--text);
-    font-size: 13.5px;
-    font-family: inherit;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .field input:focus,
-  .field select:focus,
-  .field textarea:focus {
-    outline: none;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
-  }
-
-  /* Botones */
-  .btn {
-    appearance: none;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-    font-weight: 600;
-    font-size: 13px;
-    padding: 8px 13px;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    transition: all 0.14s ease;
-    text-decoration: none;
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--surface-2);
-    border-color: #cbd5e1;
-  }
-
-  .btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  .btn-primary {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background: var(--primary-hover);
-    border-color: var(--primary-hover);
-  }
-
-  .btn-editing-active {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: #92400e;
-  }
-
-  .btn-success {
-    background: var(--success);
-    border-color: var(--success);
-    color: #fff;
-  }
-
-  .btn-danger-soft {
-    background: var(--danger-soft);
-    border-color: #fecaca;
-    color: var(--danger);
-  }
-
-  .btn-sm {
-    padding: 5px 10px;
-    font-size: 12px;
-  }
-
-  /* Insignias */
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 600;
-  }
-
-  .badge-leader {
-    background: var(--leader-soft);
-    color: var(--leader);
-    border: 1px solid #fde68a;
-  }
-
-  .badge-rubro {
-    background: #f1f5f9;
-    color: #334155;
-    border: 1px solid #e2e8f0;
-  }
-
-  .badge-pending {
-    background: var(--warning-soft);
-    color: var(--warning);
-    border: 1px solid #fde68a;
-  }
-
-  .badge-ok {
-    background: var(--success-soft);
-    color: var(--success);
-    border: 1px solid #bbf7d0;
-  }
-
-  /* Tablas */
-  .table-wrap {
-    width: 100%;
-    overflow-x: auto;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-    background: #fff;
-  }
-
-  th, td {
-    padding: 10px 12px;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-    vertical-align: middle;
-  }
-
-  th {
-    background: var(--surface-2);
-    font-weight: 700;
-    color: #334155;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-
-  tr:last-child td {
-    border-bottom: none;
-  }
-
-  .num {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Calendario limpio y con colores suaves por emprendedor */
-  .calendar-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  @media (max-width: 1024px) {
-    .calendar-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 600px) {
-    .calendar-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .cal-head {
-    text-align: center;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--muted);
-    padding: 4px 0;
-  }
-
-  @media (max-width: 1024px) {
-    .cal-head { display: none; }
-  }
-
-  .day-card {
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 8px;
-    background: #fff;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 104px;
-  }
-
-  .day-card.holiday {
-    background: #fef2f2;
-    border-color: #fecaca;
-  }
-
-  .day-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  .shift-chip-item {
-    border: 1px solid rgba(15, 23, 42, 0.1);
-    border-radius: 8px;
-    padding: 6px 8px;
-    font-size: 11.5px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    user-select: none;
-    transition: transform 0.12s ease, box-shadow 0.12s ease, outline 0.12s ease;
-  }
-
-  .shift-chip-item.editable {
-    cursor: grab;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
-  }
-
-  .shift-chip-item.editable:active {
-    cursor: grabbing;
-    transform: scale(0.98);
-  }
-
-  .shift-chip-item.drag-over {
-    outline: 2px dashed var(--primary);
-    outline-offset: 1px;
-  }
-
-  .shift-chip-item.has-change {
-    border-color: var(--accent);
-    box-shadow: inset 0 0 0 1px var(--accent);
-  }
-
-  .shift-chip-main {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .shift-time-tag {
-    font-size: 10px;
-    font-weight: 800;
-    padding: 1px 5px;
-    border-radius: 5px;
-    background: rgba(255, 255, 255, 0.78);
-    color: #0f172a;
-    flex-shrink: 0;
-  }
-
-  .shift-name-label {
-    font-weight: 700;
-    color: #0f172a;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .brand-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
-  }
-
-  .brand-legend-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-    color: #0f172a;
-    border: 1px solid rgba(15, 23, 42, 0.1);
-  }
-
-  /* Barras analíticas */
-  .bar-row {
-    margin-bottom: 10px;
-  }
-
-  .bar-meta {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12.5px;
-    margin-bottom: 4px;
-    gap: 8px;
-  }
-
-  .bar-track {
-    height: 9px;
-    background: #e2e8f0;
-    border-radius: 999px;
-    overflow: hidden;
-  }
-
-  .bar-fill {
-    height: 100%;
-    background: var(--primary);
-    border-radius: 999px;
-    transition: width 0.25s ease;
-  }
-
-  .bar-fill.alt {
-    background: var(--accent);
-  }
-
-  .bar-fill.leader {
-    background: #b45309;
-  }
-
+<!-- ... existing code ... -->
   /* Gate / Lock Banner */
   .lock-card {
     max-width: 460px;
@@ -703,157 +13,69 @@
     text-align: center;
   }
 
-  /* Modal de confirmación ¿Confirmar cambio? SI / NO */
-  .confirm-backdrop {
+  /* Modal de login por rol (Grupo o Administrador) */
+  .auth-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 70;
-    background: rgba(9, 9, 11, 0.58);
+    z-index: 75;
+    background: rgba(9, 9, 11, 0.72);
+    backdrop-filter: blur(4px);
     display: none;
     align-items: center;
     justify-content: center;
     padding: 16px;
   }
 
-  .confirm-backdrop.open {
+  .auth-backdrop.open {
     display: flex;
   }
 
-  .confirm-box {
+  .auth-card {
     background: #ffffff;
     color: #0f172a;
-    border-radius: 14px;
-    max-width: 430px;
+    border-radius: 16px;
+    max-width: 440px;
     width: 100%;
-    padding: 20px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    padding: 24px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
     border: 1px solid var(--border);
   }
 
-  .confirm-title {
-    margin: 0 0 8px;
-    font-size: 16px;
-    font-weight: 700;
-  }
-
-  .confirm-text {
-    font-size: 13.5px;
-    color: #334155;
-    margin-bottom: 16px;
-  }
-
-  .confirm-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  .toast {
-    position: fixed;
-    bottom: 18px;
-    right: 18px;
-    z-index: 80;
-    background: #09090b;
-    color: #fff;
-    padding: 11px 16px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
-    opacity: 0;
-    transform: translateY(8px);
-    pointer-events: none;
-    transition: all 0.2s ease;
-  }
-
-  .toast.show {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  .site-footer {
-    max-width: 1320px;
-    margin: 28px auto 0;
-    padding: 18px 16px;
-    border-top: 1px solid var(--border);
-    text-align: center;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--muted);
-  }
-
-  .muted { color: var(--muted); }
-  .small { font-size: 12px; }
-  .mt-2 { margin-top: 8px; }
-  .mt-3 { margin-top: 12px; }
-  .mt-4 { margin-top: 16px; }
-  .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .chip {
-    display: inline-flex;
-    align-items: center;
+  .auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
     background: var(--surface-2);
+    padding: 4px;
+    border-radius: 10px;
     border: 1px solid var(--border);
-    font-size: 12px;
+    margin: 14px 0;
   }
-  .chip button {
+
+  .auth-tab-btn {
     border: none;
-    background: none;
-    color: var(--danger);
+    background: transparent;
+    color: var(--muted);
     font-weight: 700;
+    font-size: 12.5px;
+    padding: 8px 10px;
+    border-radius: 8px;
     cursor: pointer;
-    padding: 0 2px;
-  }
-  .whatsapp-preview {
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 12px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    white-space: pre-wrap;
-    color: #0f172a;
   }
 
-  @media print {
-    .topbar, .nav-bar, .no-print, .toast, .confirm-backdrop { display: none !important; }
-    body { background: #fff; }
-    .view-section { display: block !important; }
-    .card, .kpi { box-shadow: none; break-inside: avoid; }
+  .auth-tab-btn.active {
+    background: #09090b;
+    color: #ffffff;
   }
-</style>
-</head>
-<body>
 
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="brand-block">
-      <div class="brand-logo-wrap">
-        <svg class="brand-logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <rect x="1" y="1" width="46" height="46" rx="11" fill="#141418" stroke="#f59e0b" stroke-width="1.4"/>
-          <path d="M5 35C13 27 19 29 25 34C30 28 36 27 43 34V43H5V35Z" fill="#0f766e" fill-opacity="0.85"/>
-          <path d="M5 38C13 33 20 35 26 39C32 35 37 35 43 39V43H5V38Z" fill="#d97706" fill-opacity="0.7"/>
-          <polygon points="15,9 16.4,12.2 19.8,12.5 17.2,14.7 18,18 15,16.2 12,18 12.8,14.7 10.2,12.5 13.6,12.2" fill="#fbbf24"/>
-          <polygon points="31,8 32.1,10.5 34.8,10.7 32.7,12.5 33.4,15.1 31,13.7 28.6,15.1 29.3,12.5 27.2,10.7 29.9,10.5" fill="#ffffff"/>
-          <circle cx="38" cy="18" r="1.7" fill="#5eead4"/>
-        </svg>
-        <span style="font-weight:700; font-size:15px; color:#ffffff; letter-spacing:0.01em;">Valles y Estrellas</span>
-      </div>
-      <div>
-        <h1 class="brand-title">Gestión de Ciclos, Turnos y Ventas</h1>
-        <div class="brand-sub">
-          <span class="pill cycle" id="headerCycleBadge">CICLO-DIC26-MAR27</span>
-          <span id="headerCycleRange">2026-12-01 – 2027-03-31</span>
-          <span class="pill ok" id="headerGroupStatus">Acceso abierto</span>
-        </div>
-      </div>
-    </div>
-
+  /* Modal de confirmación ¿Confirmar cambio? SI / NO */
+  .confirm-backdrop {
+<!-- ... existing code ... -->
     <div class="topbar-actions no-print">
-      <button class="btn btn-sm" id="btnToggleGroupLock" type="button">Clave de Grupo</button>
+      <span class="pill" id="headerSessionRole">Sin sesión</span>
+      <button class="btn btn-sm" id="btnOpenAuthModal" type="button">Iniciar Sesión</button>
+      <button class="btn btn-sm" id="btnOpenAdminAuth" type="button">Clave Admin</button>
+      <button class="btn btn-sm" id="btnLogoutSession" type="button" style="display:none;">Salir</button>
       <button class="btn btn-sm btn-danger-soft" id="btnResetDemoData" type="button">Restaurar Demo</button>
     </div>
   </div>
@@ -862,989 +84,189 @@
     <button class="tab-btn active" data-tab="pos" type="button">Registro de Ventas (POS)</button>
     <button class="tab-btn" data-tab="shifts" type="button">Calendario y Turnos</button>
     <button class="tab-btn" data-tab="analytics" type="button">Analítica e Informes</button>
-    <button class="tab-btn" data-tab="admin" type="button">
+    <button class="tab-btn" data-tab="admin" id="navTabAdmin" type="button" style="display:none;">
       Módulo Administrador
       <span class="badge-count" id="pendingBadgeCount" style="display:none;">0</span>
     </button>
   </nav>
 </header>
-
-<main class="container">
-
-  <!-- 1. VISTA OPERATIVA: PUNTO DE VENTA Y REGISTRO DIARIO -->
-  <section id="view-pos" class="view-section active">
-    <div id="groupLockGate" class="card lock-card" style="display:none;">
-      <h2 class="card-title">Acceso al Grupo Operativo</h2>
-      <p class="card-desc mt-2">
-        Ingresa la clave vigente asignada para el ciclo <strong id="gateCycleCode"></strong>.
-      </p>
-      <div class="field mt-3" style="text-align:left;">
-        <label for="groupKeyInput">Clave de acceso del grupo</label>
-        <input id="groupKeyInput" type="password" placeholder="Ej: VALLES26" autocomplete="off" />
-      </div>
-      <div class="mt-3" style="display:flex; gap:8px; justify-content:center;">
-        <button class="btn btn-primary" id="btnUnlockGroup" type="button">Entrar al Módulo</button>
-      </div>
-      <p class="small muted mt-3" id="groupKeyHint"></p>
-    </div>
-
-    <div id="groupOperationalContent">
-      <div class="grid-4">
-        <div class="kpi">
-          <div class="kpi-label">Ventas del Ciclo</div>
-          <div class="kpi-value" id="kpiCycleSales">$0</div>
-          <div class="kpi-sub" id="kpiCycleTxCount">0 registros en el ciclo</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Ventas Hoy</div>
-          <div class="kpi-value" id="kpiTodaySales">$0</div>
-          <div class="kpi-sub" id="kpiTodayBreakdown">AM: $0 · PM: $0</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Emprendedores Activos</div>
-          <div class="kpi-value" id="kpiActiveBrands">0</div>
-          <div class="kpi-sub" id="kpiLeaderName">Líder: —</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Estado de Turnos</div>
-          <div class="kpi-value" id="kpiShiftStatus" style="font-size:17px;">Turnos validados</div>
-          <div class="kpi-sub" id="kpiPendingShiftsSub">0 pendientes de autorización</div>
-        </div>
-      </div>
-
-      <div class="grid-2 mt-4">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Registrar Venta Diaria</h2>
-              <p class="card-desc">Selecciona emprendedor del ciclo activo, fecha, jornada y monto.</p>
-            </div>
-            <span class="pill cycle" id="posCyclePill"></span>
-          </div>
-
-          <form id="saleForm" class="form-grid">
-            <div class="field">
-              <label for="saleDate">Fecha</label>
-              <input type="date" id="saleDate" required />
-            </div>
-
-            <div class="field">
-              <label for="saleShift">Jornada</label>
-              <select id="saleShift" required>
-                <option value="AM">Mañana (AM)</option>
-                <option value="PM">Tarde (PM)</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="saleBrand">Emprendedor / Marca</label>
-              <select id="saleBrand" required></select>
-            </div>
-
-            <div class="field">
-              <label for="saleAmount">Monto Venta ($)</label>
-              <input type="number" id="saleAmount" min="1" step="1" placeholder="Ej: 45000" required />
-            </div>
-
-            <div class="field">
-              <label for="saleItems">N° Tickets / Ítems</label>
-              <input type="number" id="saleItems" min="1" step="1" value="1" required />
-            </div>
-
-            <div class="field">
-              <label for="saleNote">Observación (opcional)</label>
-              <input type="text" id="saleNote" placeholder="Ej: Cierre caja, feria fin de semana" />
-            </div>
-
-            <div class="field" style="grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; gap: 8px; margin-top: 4px;">
-              <button type="submit" class="btn btn-primary">Guardar Venta</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Emprendedores del Ciclo Activo</h2>
-              <p class="card-desc">Cargados desde el Módulo Administrador con su rubro y líder asignado.</p>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Emprendedor / Marca</th>
-                  <th>Rubro</th>
-                  <th class="num">Total Ciclo</th>
-                </tr>
-              </thead>
-              <tbody id="posBrandRosterBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="card mt-4">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Registro de Ventas del Ciclo</h2>
-            <p class="card-desc">Historial operativo del ciclo actual.</p>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <select id="posFilterBrand" class="btn btn-sm">
-              <option value="">Todos los emprendedores</option>
-            </select>
-            <select id="posFilterShift" class="btn btn-sm">
-              <option value="">AM y PM</option>
-              <option value="AM">Solo AM</option>
-              <option value="PM">Solo PM</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Jornada</th>
-                <th>Emprendedor</th>
-                <th>Rubro</th>
-                <th>Nota</th>
-                <th class="num">Tickets</th>
-                <th class="num">Monto</th>
-                <th class="no-print">Acción</th>
-              </tr>
-            </thead>
-            <tbody id="posSalesTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 2. CALENDARIO Y ASIGNACIÓN DE TURNOS -->
-  <section id="view-shifts" class="view-section">
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Generación y Distribución de Turnos</h2>
-          <p class="card-desc">
-            Calcula días del periodo menos feriados irrenunciables. Soporta <strong>Distribución Diaria</strong> o <strong>Media Jornada</strong> (AM/PM equitativo y evitando turnos seguidos).
-          </p>
-        </div>
-        <span class="pill cycle" id="shiftsCycleBadge"></span>
-      </div>
-
-      <div class="form-grid">
-        <div class="field">
-          <label for="shiftMonthFilter">Mes a visualizar</label>
-          <select id="shiftMonthFilter"></select>
-        </div>
-
-        <div class="field">
-          <label for="shiftModeSelect">Modo de distribución</label>
-          <select id="shiftModeSelect">
-            <option value="half_day">Media jornada (AM/PM equitativo, sin seguidos)</option>
-            <option value="daily">Distribución diaria (asignación por día)</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="holidayDateInput">Feriado irrenunciable (manual)</label>
-          <div style="display:flex; gap:6px;">
-            <input type="date" id="holidayDateInput" />
-            <button type="button" class="btn btn-sm" id="btnAddHoliday">+ Agregar</button>
-          </div>
-        </div>
-
-        <div class="field" style="justify-content:flex-end;">
-          <label>&nbsp;</label>
-          <button type="button" class="btn btn-primary" id="btnGenerateShifts">Generar / Reasignar Turnos</button>
-        </div>
-      </div>
-
-      <div class="mt-3">
-        <div class="small"><strong>Feriados irrenunciables registrados en el ciclo:</strong></div>
-        <div id="holidaysList" class="chip-list"></div>
-      </div>
-
-      <div class="grid-3 mt-4" id="shiftSummaryMetrics"></div>
-    </div>
-
-    <div class="card mt-4">
-      <div class="card-header">
-        <div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <h2 class="card-title">Calendario de Turnos (AM / PM)</h2>
-            <span class="badge badge-ok" id="shiftValidationStatusBadge">Turnos validados</span>
-          </div>
-          <p class="card-desc" id="shiftEditModeHelp">
-            Cada emprendedor tiene un color pastel asignado. Pulsa <strong>Editar turnos</strong> para arrastrar una empresa sobre otra e intercambiarlas.
-          </p>
-        </div>
-
-        <div class="no-print" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" id="btnToggleEditShifts">Editar turnos</button>
-          <button type="button" class="btn btn-sm btn-primary" id="btnValidateShiftsWithAdmin" disabled>Validar cambios con administrador</button>
-        </div>
-      </div>
-
-      <div class="small muted flex-between mt-2">
-        <span>Días hábiles calculados: <strong id="workingDaysCount">0</strong> · Turnos cubiertos: <strong id="assignedSlotsCount">0</strong></span>
-        <span id="draftChangesCounter">0 cambios en borrador · 0 pendiente(s) en admin</span>
-      </div>
-
-      <div class="brand-legend" id="brandColorLegend"></div>
-
-      <div class="calendar-grid mt-3" id="calendarHeaderRow">
-        <div class="cal-head">Lun</div>
-        <div class="cal-head">Mar</div>
-        <div class="cal-head">Mié</div>
-        <div class="cal-head">Jue</div>
-        <div class="cal-head">Vie</div>
-        <div class="cal-head">Sáb</div>
-        <div class="cal-head">Dom</div>
-      </div>
-      <div class="calendar-grid mt-2" id="calendarGridBody"></div>
-    </div>
-
-    <div class="card mt-4">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Cumplimiento de Turnos por Emprendedor</h2>
-          <p class="card-desc">Compara turnos asignados del ciclo frente a jornadas con registro de venta.</p>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Emprendedor</th>
-              <th>Rubro</th>
-              <th class="num">Turnos Asignados</th>
-              <th class="num">AM / PM</th>
-              <th class="num">Turnos Cumplidos</th>
-              <th class="num">% Cumplimiento</th>
-            </tr>
-          </thead>
-          <tbody id="shiftComplianceBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- 3. ANALÍTICA, ESTADÍSTICAS E INFORMES -->
-  <section id="view-analytics" class="view-section">
-    <div class="card no-print">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Filtros y Exportación de Informes</h2>
-          <p class="card-desc">Analiza ventas diarias, semanales, mensuales, por ciclo o por rango de fechas personalizado.</p>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" id="btnExportCsv">Exportar Excel (.CSV)</button>
-          <button type="button" class="btn btn-sm" id="btnPrintPdf">Exportar / Imprimir PDF</button>
-        </div>
-      </div>
-
-      <div class="form-grid">
-        <div class="field">
-          <label for="analyticsCycleSelect">Ciclo a consultar</label>
-          <select id="analyticsCycleSelect"></select>
-        </div>
-
-        <div class="field">
-          <label for="analyticsGranularity">Agrupación temporal</label>
-          <select id="analyticsGranularity">
-            <option value="daily">Diaria</option>
-            <option value="weekly">Semanal</option>
-            <option value="monthly" selected>Mensual</option>
-            <option value="period">Total del Período</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="analyticsFromDate">Desde (rango personalizado)</label>
-          <input type="date" id="analyticsFromDate" />
-        </div>
-
-        <div class="field">
-          <label for="analyticsToDate">Hasta (rango personalizado)</label>
-          <input type="date" id="analyticsToDate" />
-        </div>
-      </div>
-    </div>
-
-    <div class="grid-4 mt-4">
-      <div class="kpi">
-        <div class="kpi-label">Total Filtrado</div>
-        <div class="kpi-value" id="anTotalSales">$0</div>
-        <div class="kpi-sub" id="anRangeLabel">Rango completo</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Ticket Promedio Grupo</div>
-        <div class="kpi-value" id="anAvgTicketGroup">$0</div>
-        <div class="kpi-sub" id="anTotalTickets">0 tickets registrados</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Jornada AM vs. PM</div>
-        <div class="kpi-value" id="anAmPmSplit">0% / 0%</div>
-        <div class="kpi-sub" id="anAmPmAmounts">AM: $0 · PM: $0</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Top Emprendedor</div>
-        <div class="kpi-value" id="anTopBrand" style="font-size:17px;">—</div>
-        <div class="kpi-sub" id="anTopBrandAmount">$0</div>
-      </div>
-    </div>
-
-    <div class="grid-2 mt-4">
-      <div class="card">
-        <h3 class="card-title">Ventas por Emprendedor y Ticket Promedio</h3>
-        <p class="card-desc">Ranking de facturación y ticket promedio por marca en el filtro seleccionado.</p>
-        <div id="brandBarsContainer" class="mt-3"></div>
-        <div class="table-wrap mt-3">
-          <table>
-            <thead>
-              <tr>
-                <th>Emprendedor</th>
-                <th>Rubro</th>
-                <th class="num">Ventas</th>
-                <th class="num">Ticket Prom.</th>
-              </tr>
-            </thead>
-            <tbody id="brandMetricsTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 class="card-title">Ventas por Rubro y Evolución Temporal</h3>
-        <p class="card-desc">Tendencia por categoría de negocio y desglose según agrupación elegida.</p>
-        <div id="rubroBarsContainer" class="mt-3"></div>
-        <div class="table-wrap mt-3">
-          <table>
-            <thead>
-              <tr>
-                <th>Rubro</th>
-                <th class="num">Ventas</th>
-                <th class="num">Ticket Prom.</th>
-              </tr>
-            </thead>
-            <tbody id="rubroMetricsTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid-2 mt-4">
-      <div class="card">
-        <h3 class="card-title">Serie Temporal (<span id="timeSeriesLabel">Mensual</span>)</h3>
-        <p class="card-desc">Consolidado según la agrupación temporal elegida.</p>
-        <div class="table-wrap mt-2">
-          <table>
-            <thead>
-              <tr>
-                <th>Tramo</th>
-                <th class="num">AM</th>
-                <th class="num">PM</th>
-                <th class="num">Total</th>
-              </tr>
-            </thead>
-            <tbody id="timeSeriesTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3 class="card-title">Copiar resumen</h3>
-            <p class="card-desc">Resumen listo para copiar y compartir por WhatsApp.</p>
-          </div>
-          <button type="button" class="btn btn-sm btn-success no-print" id="btnCopyWhatsapp">Copiar Resumen</button>
-        </div>
-        <div class="whatsapp-preview" id="whatsappPreviewBox"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4. MÓDULO ADMINISTRADOR -->
-  <section id="view-admin" class="view-section">
-    <!-- Aprobaciones de Cambio de Turno -->
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Solicitudes de Cambio de Turno ("Turnos con cambios pendientes")</h2>
-          <p class="card-desc">
-            Solo al aprobar aquí un cambio manual se actualiza el calendario oficial del grupo y pasa a estado <strong>Turnos validados</strong>.
-          </p>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Jornada</th>
-              <th>Turno Actual</th>
-              <th>Cambio Propuesto</th>
-              <th>Estado</th>
-              <th>Acción Admin</th>
-            </tr>
-          </thead>
-          <tbody id="pendingApprovalsBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Gestión de Ciclos y Clave de Grupo -->
-    <div class="card mt-4">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Gestión de Ciclos (4 Meses) y Clave de Grupo</h2>
-          <p class="card-desc">
-            Presiona un ciclo (o <strong>Ver Analítica</strong>) para abrir su informe completo con cruces entre jornadas, rubros, fechas, ticket promedio y cumplimiento de turnos.
-          </p>
-        </div>
-      </div>
-
-      <form id="cycleForm" class="form-grid">
-        <div class="field">
-          <label for="cycleCodeInput">Código de Ciclo</label>
-          <input type="text" id="cycleCodeInput" placeholder="Ej: CICLO-ABR27-JUL27" required />
-        </div>
-
-        <div class="field">
-          <label for="cycleStartInput">Fecha Inicio</label>
-          <input type="date" id="cycleStartInput" required />
-        </div>
-
-        <div class="field">
-          <label for="cycleEndInput">Fecha Término</label>
-          <input type="date" id="cycleEndInput" required />
-        </div>
-
-        <div class="field">
-          <label for="cycleTargetCountInput">Cantidad de Emprendedores (libre)</label>
-          <input type="number" id="cycleTargetCountInput" min="1" max="50" value="6" required />
-        </div>
-
-        <div class="field">
-          <label for="cycleGroupKeyInput">Clave de Acceso del Grupo</label>
-          <input type="text" id="cycleGroupKeyInput" placeholder="Ej: GRUPO-ABR27" required />
-        </div>
-
-        <div class="field">
-          <label for="cycleRequireKeySelect">Exigir clave al entrar al grupo</label>
-          <select id="cycleRequireKeySelect">
-            <option value="false" selected>No, acceso abierto</option>
-            <option value="true">Sí, exigir clave del ciclo</option>
-          </select>
-        </div>
-
-        <div class="field" style="grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px;">
-          <button type="submit" class="btn btn-primary">Guardar / Crear Ciclo</button>
-          <button type="button" class="btn btn-danger-soft" id="btnCloseCyclePrepareNext">Cerrar Ciclo Actual y Preparar Siguiente</button>
-        </div>
-      </form>
-
-      <div class="table-wrap mt-4">
-        <table>
-          <thead>
-            <tr>
-              <th>Código Ciclo</th>
-              <th>Periodo</th>
-              <th class="num">Cupo / Inscritos</th>
-              <th>Clave Grupo</th>
-              <th>Estado</th>
-              <th>Acción</th>
-            </tr>
-          </thead>
-          <tbody id="cyclesTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Panel Detallado del Ciclo Seleccionado en Administrador (Analítica + Cruces Avanzados) -->
-    <div class="card mt-4" id="adminCycleDetailPanel">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Analítica y Cruces Avanzados por Ciclo — <span id="adminDetailCycleTitle">CICLO-DIC26-MAR27</span></h2>
-          <p class="card-desc">
-            Incluye métricas del ciclo y cruces entre jornada (AM/PM), rubro, emprendedor, fechas y cumplimiento de turnos vs. ventas.
-          </p>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <select id="adminDetailCycleSelect" class="btn btn-sm"></select>
-          <select id="adminDetailRubroFilter" class="btn btn-sm">
-            <option value="">Todos los rubros</option>
-          </select>
-          <select id="adminDetailShiftFilter" class="btn btn-sm">
-            <option value="">AM y PM</option>
-            <option value="AM">Solo AM</option>
-            <option value="PM">Solo PM</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="form-grid" style="margin-bottom:14px;">
-        <div class="field">
-          <label for="adminDetailFromDate">Desde fecha</label>
-          <input type="date" id="adminDetailFromDate" />
-        </div>
-        <div class="field">
-          <label for="adminDetailToDate">Hasta fecha</label>
-          <input type="date" id="adminDetailToDate" />
-        </div>
-      </div>
-
-      <div class="grid-4" id="adminDetailKpis"></div>
-
-      <div class="grid-2 mt-4">
-        <div class="card" style="box-shadow:none; background:var(--surface-2);">
-          <h3 class="card-title">Cruce Jornada (AM / PM) × Rubro</h3>
-          <p class="card-desc">Compara ventas mañana y tarde por categoría de negocio.</p>
-          <div class="table-wrap mt-2">
-            <table>
-              <thead>
-                <tr>
-                  <th>Rubro</th>
-                  <th class="num">AM</th>
-                  <th class="num">PM</th>
-                  <th class="num">Total</th>
-                  <th class="num">Ticket Prom.</th>
-                </tr>
-              </thead>
-              <tbody id="adminCrossShiftRubroBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card" style="box-shadow:none; background:var(--surface-2);">
-          <h3 class="card-title">Cruce Emprendedor × Jornada (AM / PM) × Ticket Promedio</h3>
-          <p class="card-desc">Detalle por emprendedor con ventas por jornada y ticket promedio.</p>
-          <div class="table-wrap mt-2">
-            <table>
-              <thead>
-                <tr>
-                  <th>Emprendedor</th>
-                  <th class="num">AM</th>
-                  <th class="num">PM</th>
-                  <th class="num">Total</th>
-                  <th class="num">Ticket Prom.</th>
-                </tr>
-              </thead>
-              <tbody id="adminCrossBrandShiftBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid-2 mt-4">
-        <div class="card" style="box-shadow:none; background:var(--surface-2);">
-          <h3 class="card-title">Desglose por Fecha</h3>
-          <p class="card-desc">Ventas AM, PM, total diario y ticket promedio por fecha.</p>
-          <div class="table-wrap mt-2">
-            <table>
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th class="num">AM</th>
-                  <th class="num">PM</th>
-                  <th class="num">Total</th>
-                  <th class="num">Ticket Prom.</th>
-                </tr>
-              </thead>
-              <tbody id="adminCrossDateBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card" style="box-shadow:none; background:var(--surface-2);">
-          <h3 class="card-title">Cumplimiento de Turnos vs. Ventas Generadas</h3>
-          <p class="card-desc">Cruce entre turnos asignados, % cumplimiento y facturación por emprendedor.</p>
-          <div class="table-wrap mt-2">
-            <table>
-              <thead>
-                <tr>
-                  <th>Emprendedor</th>
-                  <th class="num">Turnos</th>
-                  <th class="num">Cumpl.</th>
-                  <th class="num">Ventas</th>
-                  <th class="num">Ticket Prom.</th>
-                </tr>
-              </thead>
-              <tbody id="adminCrossComplianceSalesBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Alta de Emprendedores, Rubro, Ciclo Codificado y Líder -->
-    <div class="card mt-4">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Ingreso de Emprendedores, Rubro y Asignación de Líder</h2>
-          <p class="card-desc">
-            Desde aquí se registran los emprendedores indicando su <strong>rubro</strong> y el <strong>código de ciclo</strong>.
-          </p>
-        </div>
-      </div>
-
-      <form id="brandForm" class="form-grid">
-        <div class="field">
-          <label for="brandCycleSelect">Ciclo Codificado</label>
-          <select id="brandCycleSelect" required></select>
-        </div>
-
-        <div class="field">
-          <label for="brandNameInput">Nombre Emprendedor / Marca</label>
-          <input type="text" id="brandNameInput" placeholder="Ej: Taller Sol de Elqui" required />
-        </div>
-
-        <div class="field">
-          <label for="brandRubroSelect">Rubro</label>
-          <select id="brandRubroSelect" required>
-            <option value="Gastronomía">Gastronomía</option>
-            <option value="Artesanía y Deco">Artesanía y Deco</option>
-            <option value="Cosmética Natural">Cosmética Natural</option>
-            <option value="Textil e Indumentaria">Textil e Indumentaria</option>
-            <option value="Joyería y Accesorios">Joyería y Accesorios</option>
-            <option value="Almacén / Gourmet">Almacén / Gourmet</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="brandCustomRubroInput">O escribir nuevo rubro</label>
-          <input type="text" id="brandCustomRubroInput" placeholder="Ej: Librería / Papelería" />
-        </div>
-
-        <div class="field">
-          <label for="brandIsLeaderSelect">Rol en el Grupo</label>
-          <select id="brandIsLeaderSelect">
-            <option value="false">Emprendedor/a</option>
-            <option value="true">Líder del Grupo (con emblema)</option>
-          </select>
-        </div>
-
-        <div class="field" style="justify-content:flex-end;">
-          <label>&nbsp;</label>
-          <button type="submit" class="btn btn-primary">+ Agregar Emprendedor</button>
-        </div>
-      </form>
-
-      <div class="table-wrap mt-4">
-        <table>
-          <thead>
-            <tr>
-              <th>Ciclo</th>
-              <th>Emprendedor / Marca</th>
-              <th>Rubro</th>
-              <th>Rol</th>
-              <th class="no-print">Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="adminBrandsTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-</main>
-
+<!-- ... existing code ... -->
 <footer class="site-footer">
   Sistema piloto desarrollado por CDN La Serena
 </footer>
 
-<!-- Modal de confirmación al intercambiar etiquetas: ¿Confirmar cambio? SI / NO -->
-<div id="swapConfirmModal" class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="swapConfirmTitle">
-  <div class="confirm-box">
-    <h3 class="confirm-title" id="swapConfirmTitle">¿Confirmar cambio?</h3>
-    <div class="confirm-text" id="swapConfirmDesc">¿Deseas intercambiar estos emprendedores?</div>
-    <div class="confirm-actions">
-      <button type="button" class="btn" id="btnSwapConfirmNo">NO</button>
-      <button type="button" class="btn btn-primary" id="btnSwapConfirmYes">SI</button>
+<!-- Modal de Login por Rol: Grupo Operativo o Administrador Completo -->
+<div id="authModal" class="auth-backdrop" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+  <div class="auth-card">
+    <div class="flex-between">
+      <div>
+        <h2 class="card-title" id="authModalTitle">Acceso a Valles y Estrellas</h2>
+        <p class="card-desc" id="authModalSubtitle">Ingresa con tu cuenta de Supabase Auth.</p>
+      </div>
+      <button type="button" class="btn btn-sm" id="btnCloseAuthModal" aria-label="Cerrar">✕</button>
     </div>
+
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab-btn active" id="authTabGroup" data-auth-mode="group">Grupo (Operativo)</button>
+      <button type="button" class="auth-tab-btn" id="authTabAdmin" data-auth-mode="admin">Administrador</button>
+    </div>
+
+    <form id="authForm">
+      <div class="field" id="authCycleField">
+        <label for="authCycleCodeDisplay">Ciclo activo</label>
+        <input type="text" id="authCycleCodeDisplay" readonly />
+      </div>
+
+      <div class="field mt-3">
+        <label for="authEmailInput">Correo registrado en Supabase Auth</label>
+        <input type="email" id="authEmailInput" placeholder="grupo@vallesyestrellas.cl" autocomplete="username" required />
+      </div>
+
+      <div class="field mt-3">
+        <label for="authPasswordInput" id="authPasswordLabel">Clave del grupo del ciclo</label>
+        <input type="password" id="authPasswordInput" placeholder="Ej: VallesDic26#" autocomplete="current-password" required />
+      </div>
+
+      <p class="small muted mt-2" id="authHintText">
+        Abre Registro de Ventas, Calendario y Turnos, y Analítica e Informes.
+      </p>
+
+      <div class="mt-4" style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="submit" class="btn btn-primary" id="btnSubmitAuth">Entrar</button>
+      </div>
+    </form>
   </div>
 </div>
 
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
-
+<!-- Modal de confirmación al intercambiar etiquetas: ¿Confirmar cambio? SI / NO -->
+<div id="swapConfirmModal" class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="swapConfirmTitle">
+<!-- ... existing code ... -->
 <script>
 (function () {
   const STORAGE_KEY = "valles_estrellas_app_v2";
   const SESSION_KEY = "valles_estrellas_group_auth_v2";
+  const SUPABASE_AUTH_URL = "https://vlbxriszhwvgepvziiiv.supabase.co";
+  const SUPABASE_AUTH_PUBLISHABLE_KEY = "sb_publishable_LY2IYxqourgQmRkzwaB9rA_pZVVWhTE";
 
   const PASTEL_COLORS = [
     "#e0f2fe", // celeste suave
-    "#dcfce7", // menta suave
-    "#ffedd5", // melocotón suave
-    "#f3e8ff", // lavanda suave
-    "#fef9c3", // arena/amarillo suave
-    "#fce7f3", // rosa suave
-    "#ccfbf1", // turquesa suave
-    "#e0e7ff"  // índigo suave
-  ];
-
-  function formatISO(date) {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return y + "-" + m + "-" + d;
-  }
-
-  function parseISO(isoStr) {
-    const parts = String(isoStr || "").split("-").map(Number);
-    if (parts.length !== 3 || parts.some(isNaN)) return new Date(2026, 11, 1);
-    return new Date(parts[0], parts[1] - 1, parts[2]);
-  }
-
-  function formatMoney(val) {
-    const n = Number(val) || 0;
-    return "$" + Math.round(n).toLocaleString("es-CL");
-  }
-
-  function escapeHtml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function getDefaultState() {
-    const activeCycle = "CICLO-DIC26-MAR27";
-    const startDate = "2026-12-01";
-    const endDate = "2027-03-31";
-
-    const brands = [
-      { id: "b1", cycleCode: activeCycle, name: "Sabores del Valle", rubro: "Gastronomía", isLeader: true },
-      { id: "b2", cycleCode: activeCycle, name: "Cerámica Cordillera", rubro: "Artesanía y Deco", isLeader: false },
-      { id: "b3", cycleCode: activeCycle, name: "Botánica Elqui", rubro: "Cosmética Natural", isLeader: false },
-      { id: "b4", cycleCode: activeCycle, name: "Telares de Diaguitas", rubro: "Textil e Indumentaria", isLeader: false },
-      { id: "b5", cycleCode: activeCycle, name: "Plata & Luz", rubro: "Joyería y Accesorios", isLeader: false },
-      { id: "b6", cycleCode: activeCycle, name: "Mieles de Cosecha", rubro: "Almacén / Gourmet", isLeader: false }
-    ];
-
-    const state = {
-      activeCycleCode: activeCycle,
-      cycles: [
-        {
-          code: activeCycle,
-          startDate,
-          endDate,
-          targetCount: 6,
-          groupKey: "VALLES26",
-          requireKey: false,
-          status: "Activo",
-          mode: "half_day",
-          holidays: ["2026-12-08", "2026-12-25", "2027-01-01"]
-        },
-        {
-          code: "CICLO-AGO26-NOV26",
-          startDate: "2026-08-01",
-          endDate: "2026-11-30",
-          targetCount: 5,
-          groupKey: "VALLESAGO",
-          requireKey: false,
-          status: "Cerrado (Histórico)",
-          mode: "daily",
-          holidays: ["2026-09-18", "2026-09-19", "2026-11-01"]
-        }
-      ],
-      brands,
-      shifts: [],
-      sales: [
-        { id: "s1", cycleCode: activeCycle, date: "2026-12-16", shift: "AM", brandId: "b1", amount: 68000, tickets: 4, note: "Mañana activa" },
-        { id: "s2", cycleCode: activeCycle, date: "2026-12-16", shift: "PM", brandId: "b2", amount: 92000, tickets: 3, note: "Piezas decorativas" },
-        { id: "s3", cycleCode: activeCycle, date: "2026-12-17", shift: "AM", brandId: "b3", amount: 54000, tickets: 3, note: "Packs regalo" },
-        { id: "s4", cycleCode: activeCycle, date: "2026-12-17", shift: "PM", brandId: "b4", amount: 79000, tickets: 2, note: "Chales y mantas" },
-        { id: "s5", cycleCode: "CICLO-AGO26-NOV26", date: "2026-10-12", shift: "AM", brandId: "b1", amount: 110000, tickets: 5, note: "Cierre ciclo anterior" }
-      ]
-    };
-
-    generateShiftsForCycle(state, activeCycle, "half_day");
-    return state;
-  }
-
-  function pickBestBrandIndex(brands, totalCount, slotCount, prevDayBrands, todayAssigned, slotType, seed) {
-    const n = brands.length;
-    let bestIdx = -1;
-    let bestScore = Infinity;
-
-    for (let offset = 0; offset < n; offset++) {
-      const i = (seed + offset) % n;
-      if (todayAssigned.has(i)) continue;
-      const consecutivePenalty = prevDayBrands.has(i) ? 1000 : 0;
-      const slotBalancePenalty = slotType === "DAY" ? 0 : slotCount[i] * 12;
-      const score = consecutivePenalty + totalCount[i] * 25 + slotBalancePenalty + offset * 0.01;
-      if (score < bestScore) {
-        bestScore = score;
-        bestIdx = i;
-      }
-    }
-
-    return bestIdx === -1 ? (seed % n) : bestIdx;
-  }
-
-  function generateShiftsForCycle(state, cycleCode, mode) {
-    const cycle = state.cycles.find(c => c.code === cycleCode);
-    if (!cycle) return;
-    const cycleBrands = state.brands.filter(b => b.cycleCode === cycleCode);
-    state.shifts = state.shifts.filter(s => s.cycleCode !== cycleCode);
-    if (cycleBrands.length === 0) return;
-
-    cycle.mode = mode || cycle.mode || "half_day";
-    const holidaySet = new Set(cycle.holidays || []);
-    const start = parseISO(cycle.startDate);
-    const end = parseISO(cycle.endDate);
-
-    const n = cycleBrands.length;
-    const amCount = new Array(n).fill(0);
-    const pmCount = new Array(n).fill(0);
-    const totalCount = new Array(n).fill(0);
-    let prevDayBrands = new Set();
-
-    const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    let idxCursor = 0;
-
-    while (cur <= end) {
-      const iso = formatISO(cur);
-      const isHoliday = holidaySet.has(iso);
-      const todayAssigned = new Set();
-
-      if (!isHoliday) {
-        if (cycle.mode === "half_day") {
-          const amIdx = pickBestBrandIndex(cycleBrands, totalCount, amCount, prevDayBrands, todayAssigned, "AM", idxCursor++);
-          todayAssigned.add(amIdx);
-          amCount[amIdx]++;
-          totalCount[amIdx]++;
-
-          const pmIdx = pickBestBrandIndex(cycleBrands, totalCount, pmCount, prevDayBrands, todayAssigned, "PM", idxCursor++);
-          todayAssigned.add(pmIdx);
-          pmCount[pmIdx]++;
-          totalCount[pmIdx]++;
-
-          state.shifts.push({
-            id: "sh_" + cycleCode + "_" + iso + "_AM",
-            cycleCode,
-            date: iso,
-            shift: "AM",
-            brandId: cycleBrands[amIdx].id,
-            draftBrandId: null,
-            pendingBrandId: null
-          });
-
-          state.shifts.push({
-            id: "sh_" + cycleCode + "_" + iso + "_PM",
-            cycleCode,
-            date: iso,
-            shift: "PM",
-            brandId: cycleBrands[pmIdx].id,
-            draftBrandId: null,
-            pendingBrandId: null
-          });
-        } else {
-          const dayIdx = pickBestBrandIndex(cycleBrands, totalCount, amCount, prevDayBrands, todayAssigned, "DAY", idxCursor++);
-          todayAssigned.add(dayIdx);
-          amCount[dayIdx]++;
-          pmCount[dayIdx]++;
-          totalCount[dayIdx] += 2;
-
-          state.shifts.push({
-            id: "sh_" + cycleCode + "_" + iso + "_AM",
-            cycleCode,
-            date: iso,
-            shift: "AM",
-            brandId: cycleBrands[dayIdx].id,
-            draftBrandId: null,
-            pendingBrandId: null
-          });
-
-          state.shifts.push({
-            id: "sh_" + cycleCode + "_" + iso + "_PM",
-            cycleCode,
-            date: iso,
-            shift: "PM",
-            brandId: cycleBrands[dayIdx].id,
-            draftBrandId: null,
-            pendingBrandId: null
-          });
-        }
-      }
-
-      prevDayBrands = todayAssigned;
-      cur.setDate(cur.getDate() + 1);
-    }
-  }
-
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return getDefaultState();
-      const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.cycles) || !Array.isArray(parsed.brands) || !parsed.activeCycleCode) {
-        return getDefaultState();
-      }
-      return parsed;
-    } catch (e) {
-      return getDefaultState();
-    }
-  }
-
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-    } catch (e) {
-      console.error(e);
-    }
-  }
-
+<!-- ... existing code ... -->
   let appState = loadState();
   let isShiftEditMode = false;
   let draggedShiftId = null;
   let pendingSwapSelection = null;
+  let authModalMode = "group";
+  let authSupabaseClient = null;
+
+  function getAuthSupabaseClient() {
+    if (authSupabaseClient) return authSupabaseClient;
+    if (typeof window.supabase !== "undefined" && SUPABASE_AUTH_PUBLISHABLE_KEY) {
+      authSupabaseClient = window.supabase.createClient(SUPABASE_AUTH_URL, SUPABASE_AUTH_PUBLISHABLE_KEY);
+    }
+    return authSupabaseClient;
+  }
+
+  function getSession() {
+    try {
+      const raw = sessionStorage.getItem(SESSION_KEY);
+      if (!raw) return { role: null, cycleCode: null, email: null };
+      const parsed = JSON.parse(raw);
+      return {
+        role: parsed.role || null,
+        cycleCode: parsed.cycleCode || null,
+        email: parsed.email || null
+      };
+    } catch (e) {
+      return { role: null, cycleCode: null, email: null };
+    }
+  }
+
+  function setSession(role, cycleCode, email) {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+      role: role,
+      cycleCode: cycleCode || null,
+      email: email || null
+    }));
+  }
+
+  function clearSession() {
+    sessionStorage.removeItem(SESSION_KEY);
+  }
+
+  function hasAdminAccess() {
+    return getSession().role === "admin";
+  }
+
+  function hasGroupAccess(cycle) {
+    const sess = getSession();
+    if (sess.role === "admin") return true;
+    if (!cycle) return false;
+    return sess.role === "group" && sess.cycleCode === cycle.code;
+  }
+
+  function openAuthModal(mode) {
+    const cycle = getActiveCycle();
+    authModalMode = mode === "admin" ? "admin" : "group";
+    document.getElementById("authTabGroup").classList.toggle("active", authModalMode === "group");
+    document.getElementById("authTabAdmin").classList.toggle("active", authModalMode === "admin");
+    document.getElementById("authCycleField").style.display = authModalMode === "group" ? "flex" : "none";
+    document.getElementById("authCycleCodeDisplay").value = cycle ? cycle.code : "";
+    document.getElementById("authEmailInput").value = authModalMode === "admin"
+      ? "edgar.salinas@centrossercotec.cl"
+      : "grupo@vallesyestrellas.cl";
+    document.getElementById("authPasswordInput").value = "";
+    document.getElementById("authPasswordLabel").textContent =
+      authModalMode === "admin" ? "Clave de Administrador" : "Clave de Usuario / Grupo del Ciclo";
+    document.getElementById("authHintText").textContent =
+      authModalMode === "admin"
+        ? "Habilita el sistema completo, incluida la pestaña Módulo Administrador."
+        : "Abre Registro de Ventas, Calendario y Turnos, y Analítica e Informes (sin Módulo Administrador).";
+    document.getElementById("authModal").classList.add("open");
+    setTimeout(function () {
+      document.getElementById("authPasswordInput").focus();
+    }, 50);
+  }
+
+  function closeAuthModal() {
+    document.getElementById("authModal").classList.remove("open");
+  }
+
+  function applySupabaseRoleToUI(role, cycleCode, email) {
+    const cycle = getActiveCycle();
+    if (!role) {
+      clearSession();
+    } else {
+      setSession(role, cycleCode || (cycle ? cycle.code : null), email || null);
+    }
+
+    const adminTab = document.getElementById("navTabAdmin");
+    const adminSection = document.getElementById("view-admin");
+    if (role !== "admin" && adminSection && adminSection.classList.contains("active")) {
+      document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
+      document.querySelectorAll(".view-section").forEach(function (s) { s.classList.remove("active"); });
+      if (adminTab) adminTab.style.display = "none";
+      document.querySelector('.tab-btn[data-tab="pos"]').classList.add("active");
+      document.getElementById("view-pos").classList.add("active");
+    }
+  }
+
+  async function restoreSupabaseSession() {
+    const client = getAuthSupabaseClient();
+    if (!client) return;
+    try {
+      const { data } = await client.auth.getSession();
+      if (data && data.session && data.session.user) {
+        const meta = data.session.user.user_metadata || {};
+        applySupabaseRoleToUI(meta.role || "group", meta.cycle_code || null, data.session.user.email || null);
+        renderAll();
+      }
+    } catch (e) {
+      console.error("Error restaurando sesión Supabase:", e);
+    }
+  }
 
   function showToast(msg) {
-    const el = document.getElementById("toast");
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.add("show");
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(function () {
-      el.classList.remove("show");
-    }, 2600);
-  }
-
-  function getActiveCycle() {
-    return appState.cycles.find(function (c) { return c.code === appState.activeCycleCode; }) || appState.cycles[0];
-  }
-
-  function getCycleBrands(cycleCode) {
-    return appState.brands.filter(function (b) { return b.cycleCode === cycleCode; });
-  }
-
-  function getBrandById(id) {
-    return appState.brands.find(function (b) { return b.id === id; }) || null;
-  }
-
-  function getPastelColorForBrand(brandId, cycleCode) {
-    const list = getCycleBrands(cycleCode);
-    const idx = list.findIndex(function (b) { return b.id === brandId; });
-    if (idx >= 0) {
-      return PASTEL_COLORS[idx % PASTEL_COLORS.length];
-    }
-    let h = 0;
-    const str = String(brandId || "");
-    for (let i = 0; i < str.length; i++) {
-      h = (h * 31 + str.charCodeAt(i)) >>> 0;
-    }
-    return PASTEL_COLORS[h % PASTEL_COLORS.length];
-  }
-
+<!-- ... existing code ... -->
   function getShiftStatusLabel(cycleCode) {
     const cycleShifts = appState.shifts.filter(function (s) { return s.cycleCode === cycleCode; });
     const hasChanges = cycleShifts.some(function (s) {
@@ -1854,43 +276,20 @@
   }
 
   function isGroupUnlockedForCycle(cycle) {
-    if (!cycle || !cycle.requireKey) return true;
-    const saved = sessionStorage.getItem(SESSION_KEY);
-    return saved === cycle.code + "::" + cycle.groupKey;
+    return hasGroupAccess(cycle);
   }
 
   function countDaysInclusive(startIso, endIso) {
-    const a = parseISO(startIso);
-    const b = parseISO(endIso);
-    if (a > b) return 0;
-    return Math.round((b - a) / (1000 * 60 * 60 * 24)) + 1;
-  }
-
-  function getMonthsBetween(startIso, endIso) {
-    const start = parseISO(startIso);
-    const end = parseISO(endIso);
-    if (start > end) return [];
-    const cur = new Date(start.getFullYear(), start.getMonth(), 1);
-    const last = new Date(end.getFullYear(), end.getMonth(), 1);
-    const out = [];
-    while (cur <= last) {
-      const y = cur.getFullYear();
-      const m = String(cur.getMonth() + 1).padStart(2, "0");
-      const label = cur.toLocaleDateString("es-CL", { month: "long", year: "numeric" });
-      out.push({ key: y + "-" + m, label: label.charAt(0).toUpperCase() + label.slice(1) });
-      cur.setMonth(cur.getMonth() + 1);
-    }
-    return out;
-  }
-
-  function shortWeekday(dayIndex) {
-    return ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][dayIndex] || "";
-  }
-
+<!-- ... existing code ... -->
   // Navegación entre pestañas
   document.querySelectorAll(".tab-btn").forEach(function (btn) {
     btn.addEventListener("click", function () {
       const target = btn.dataset.tab;
+      if (target === "admin" && !hasAdminAccess()) {
+        openAuthModal("admin");
+        showToast("Inicia sesión como administrador para acceder");
+        return;
+      }
       document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
       document.querySelectorAll(".view-section").forEach(function (s) { s.classList.remove("active"); });
       btn.classList.add("active");
@@ -1900,28 +299,85 @@
     });
   });
 
-  // Clave de grupo y reset demo
-  document.getElementById("btnUnlockGroup").addEventListener("click", function () {
+  // Eventos del modal de login Supabase Auth
+  document.getElementById("btnOpenAuthModal").addEventListener("click", function () {
+    openAuthModal("group");
+  });
+
+  document.getElementById("btnOpenAdminAuth").addEventListener("click", function () {
+    openAuthModal("admin");
+  });
+
+  document.getElementById("btnCloseAuthModal").addEventListener("click", closeAuthModal);
+  document.getElementById("authTabGroup").addEventListener("click", function () { openAuthModal("group"); });
+  document.getElementById("authTabAdmin").addEventListener("click", function () { openAuthModal("admin"); });
+
+  document.getElementById("authForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const client = getAuthSupabaseClient();
+    const email = document.getElementById("authEmailInput").value.trim();
+    const password = document.getElementById("authPasswordInput").value.trim();
     const cycle = getActiveCycle();
-    const val = document.getElementById("groupKeyInput").value.trim();
-    if (!cycle) return;
-    if (val === cycle.groupKey) {
-      sessionStorage.setItem(SESSION_KEY, cycle.code + "::" + cycle.groupKey);
-      document.getElementById("groupKeyInput").value = "";
-      showToast("Acceso concedido al ciclo activo");
-      renderPos();
-    } else {
-      showToast("Clave incorrecta para el ciclo vigente");
+
+    if (!client) {
+      showToast("No se pudo inicializar Supabase Auth");
+      return;
+    }
+
+    try {
+      const { data, error } = await client.auth.signInWithPassword({ email: email, password: password });
+      if (error) {
+        showToast(error.message || "Credenciales inválidas");
+        return;
+      }
+
+      const user = data && data.user ? data.user : null;
+      const meta = user && user.user_metadata ? user.user_metadata : {};
+      const role = meta.role || "group";
+
+      if (authModalMode === "admin" && role !== "admin") {
+        showToast("Esta cuenta no tiene rol de administrador");
+        return;
+      }
+
+      applySupabaseRoleToUI(role, meta.cycle_code || (cycle ? cycle.code : null), user ? user.email : email);
+      closeAuthModal();
+      showToast(role === "admin" ? "Sesión de Administrador iniciada" : "Sesión de Grupo iniciada");
+      renderAll();
+    } catch (err) {
+      console.error(err);
+      showToast("Error al autenticar con Supabase");
     }
   });
 
+  document.getElementById("btnLogoutSession").addEventListener("click", async function () {
+    const client = getAuthSupabaseClient();
+    if (client) {
+      try {
+        await client.auth.signOut();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    applySupabaseRoleToUI(null, null, null);
+    showToast("Sesión cerrada");
+    renderAll();
+  });
+
+  // Clave de grupo y reset demo
+  document.getElementById("btnUnlockGroup").addEventListener("click", function () {
+    openAuthModal("group");
+  });
+
   document.getElementById("btnToggleGroupLock").addEventListener("click", function () {
+    if (!hasAdminAccess()) {
+      openAuthModal("admin");
+      showToast("Solo el administrador puede cambiar la exigencia de clave");
+      return;
+    }
     const cycle = getActiveCycle();
     if (!cycle) return;
     cycle.requireKey = !cycle.requireKey;
-    if (!cycle.requireKey) {
-      sessionStorage.setItem(SESSION_KEY, cycle.code + "::" + cycle.groupKey);
-    }
     saveState();
     showToast(cycle.requireKey ? "Clave exigida para " + cycle.code : "Acceso libre habilitado para " + cycle.code);
     renderHeader();
@@ -1929,349 +385,35 @@
   });
 
   document.getElementById("btnResetDemoData").addEventListener("click", function () {
-    localStorage.removeItem(STORAGE_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
-    isShiftEditMode = false;
-    appState = getDefaultState();
-    saveState();
-    showToast("Datos de demostración restaurados");
-    renderAll();
-  });
-
-  // Formulario POS
-  document.getElementById("saleForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    const cycle = getActiveCycle();
-    const date = document.getElementById("saleDate").value;
-    const shift = document.getElementById("saleShift").value;
-    const brandId = document.getElementById("saleBrand").value;
-    const amount = Number(document.getElementById("saleAmount").value);
-    const tickets = Number(document.getElementById("saleItems").value) || 1;
-    const note = document.getElementById("saleNote").value.trim();
-
-    if (!brandId || amount <= 0) {
-      showToast("Completa emprendedor y monto válido");
-      return;
-    }
-
-    appState.sales.unshift({
-      id: "s_" + Date.now(),
-      cycleCode: cycle.code,
-      date: date,
-      shift: shift,
-      brandId: brandId,
-      amount: amount,
-      tickets: tickets,
-      note: note
-    });
-
-    saveState();
-    document.getElementById("saleAmount").value = "";
-    document.getElementById("saleNote").value = "";
-    showToast("Venta registrada en el ciclo activo");
-    renderAll();
-  });
-
-  document.getElementById("posFilterBrand").addEventListener("change", renderPos);
-  document.getElementById("posFilterShift").addEventListener("change", renderPos);
-
-  // Feriados y turnos
-  document.getElementById("btnAddHoliday").addEventListener("click", function () {
-    const cycle = getActiveCycle();
-    const iso = document.getElementById("holidayDateInput").value;
-    if (!iso) {
-      showToast("Selecciona una fecha de feriado");
-      return;
-    }
-    cycle.holidays = cycle.holidays || [];
-    if (!cycle.holidays.includes(iso)) {
-      cycle.holidays.push(iso);
-      cycle.holidays.sort();
-      generateShiftsForCycle(appState, cycle.code, document.getElementById("shiftModeSelect").value);
-      saveState();
-      showToast("Feriado agregado y turnos recalculados");
-      renderAll();
-    }
-  });
-
-  document.getElementById("btnGenerateShifts").addEventListener("click", function () {
-    const cycle = getActiveCycle();
-    const mode = document.getElementById("shiftModeSelect").value;
-    isShiftEditMode = false;
-    generateShiftsForCycle(appState, cycle.code, mode);
-    saveState();
-    showToast("Turnos generados según regla seleccionada");
-    renderAll();
-  });
-
-  document.getElementById("shiftMonthFilter").addEventListener("change", renderShifts);
-  document.getElementById("shiftModeSelect").addEventListener("change", function () {
-    const cycle = getActiveCycle();
-    cycle.mode = document.getElementById("shiftModeSelect").value;
-    saveState();
-  });
-
-  // Botones "Editar turnos" y "Validar cambios con administrador"
-  document.getElementById("btnToggleEditShifts").addEventListener("click", function () {
-    isShiftEditMode = !isShiftEditMode;
-    showToast(isShiftEditMode
-      ? "Modo edición activado: arrastra el nombre de una empresa sobre otra"
-      : "Modo edición desactivado");
-    renderShifts();
-  });
-
-  document.getElementById("btnValidateShiftsWithAdmin").addEventListener("click", function () {
-    const cycle = getActiveCycle();
-    const cycleShifts = appState.shifts.filter(function (s) { return s.cycleCode === cycle.code; });
-    let sentCount = 0;
-
-    cycleShifts.forEach(function (sh) {
-      if (sh.draftBrandId && sh.draftBrandId !== sh.brandId) {
-        sh.pendingBrandId = sh.draftBrandId;
-        sentCount++;
-      }
-      sh.draftBrandId = null;
-    });
-
-    isShiftEditMode = false;
-    saveState();
-    if (sentCount > 0) {
-      showToast("Se enviaron " + sentCount + " cambio(s) a autorización del administrador");
-    } else {
-      showToast("No había cambios nuevos para validar");
-    }
-    renderAll();
-  });
-
-  // Modal confirmación SI / NO
-  function openSwapModal(sourceShift, targetShift) {
-    const srcBrand = getBrandById(sourceShift.draftBrandId || sourceShift.brandId);
-    const dstBrand = getBrandById(targetShift.draftBrandId || targetShift.brandId);
-    pendingSwapSelection = { sourceId: sourceShift.id, targetId: targetShift.id };
-    document.getElementById("swapConfirmDesc").innerHTML =
-      "Intercambiar <strong>" + escapeHtml(srcBrand ? srcBrand.name : "—") + "</strong> (" +
-      escapeHtml(sourceShift.date) + " " + escapeHtml(sourceShift.shift) + ") con <strong>" +
-      escapeHtml(dstBrand ? dstBrand.name : "—") + "</strong> (" +
-      escapeHtml(targetShift.date) + " " + escapeHtml(targetShift.shift) + ")?";
-    document.getElementById("swapConfirmModal").classList.add("open");
-  }
-
-  function closeSwapModal() {
-    pendingSwapSelection = null;
-    document.getElementById("swapConfirmModal").classList.remove("open");
-  }
-
-  document.getElementById("btnSwapConfirmNo").addEventListener("click", function () {
-    closeSwapModal();
-    showToast("Cambio cancelado");
-  });
-
-  document.getElementById("btnSwapConfirmYes").addEventListener("click", function () {
-    if (!pendingSwapSelection) return;
-    const sShift = appState.shifts.find(function (s) { return s.id === pendingSwapSelection.sourceId; });
-    const tShift = appState.shifts.find(function (s) { return s.id === pendingSwapSelection.targetId; });
-    if (sShift && tShift) {
-      const sCurrent = sShift.draftBrandId || sShift.brandId;
-      const tCurrent = tShift.draftBrandId || tShift.brandId;
-      sShift.draftBrandId = (tCurrent === sShift.brandId) ? null : tCurrent;
-      tShift.draftBrandId = (sCurrent === tShift.brandId) ? null : sCurrent;
-      saveState();
-      showToast("Intercambio guardado en borrador. Pulsa 'Validar cambios con administrador' al finalizar.");
-    }
-    closeSwapModal();
-    renderAll();
-  });
-
-  // Módulo Administrador: Ciclos y Emprendedores
-  document.getElementById("cycleForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    const code = document.getElementById("cycleCodeInput").value.trim().toUpperCase();
-    const startDate = document.getElementById("cycleStartInput").value;
-    const endDate = document.getElementById("cycleEndInput").value;
-    const targetCount = Number(document.getElementById("cycleTargetCountInput").value) || 6;
-    const groupKey = document.getElementById("cycleGroupKeyInput").value.trim() || "GRUPO-NEW";
-    const requireKey = document.getElementById("cycleRequireKeySelect").value === "true";
-
-    if (!code || !startDate || !endDate || startDate > endDate) {
-      showToast("Revisa el código y el rango de fechas del ciclo");
-      return;
-    }
-
-    const existing = appState.cycles.find(function (c) { return c.code === code; });
-    if (existing) {
-      existing.startDate = startDate;
-      existing.endDate = endDate;
-      existing.targetCount = targetCount;
-      existing.groupKey = groupKey;
-      existing.requireKey = requireKey;
-    } else {
-      appState.cycles.unshift({
-        code: code,
-        startDate: startDate,
-        endDate: endDate,
-        targetCount: targetCount,
-        groupKey: groupKey,
-        requireKey: requireKey,
-        status: "Activo",
-        mode: "half_day",
-        holidays: []
-      });
-    }
-
-    appState.activeCycleCode = code;
-    sessionStorage.removeItem(SESSION_KEY);
-    saveState();
-    showToast("Ciclo " + code + " guardado y activado");
-    renderAll();
-  });
-
-  document.getElementById("btnCloseCyclePrepareNext").addEventListener("click", function () {
-    const current = getActiveCycle();
-    if (!current) return;
-    current.status = "Cerrado (Histórico)";
-
-    const nextCode = prompt("Ingresa el código del nuevo ciclo (ej: CICLO-ABR27-JUL27):", "CICLO-ABR27-JUL27");
-    if (!nextCode || !nextCode.trim()) {
-      saveState();
-      renderAll();
-      return;
-    }
-    const cleanCode = nextCode.trim().toUpperCase();
-    const nextStart = prompt("Fecha inicio nuevo ciclo (YYYY-MM-DD):", "2027-04-01") || "2027-04-01";
-    const nextEnd = prompt("Fecha término nuevo ciclo (YYYY-MM-DD):", "2027-07-31") || "2027-07-31";
-    const nextKey = prompt("Nueva clave de acceso para el grupo entrante:", "GRUPO-ABR27") || "GRUPO-ABR27";
-
-    if (!appState.cycles.some(function (c) { return c.code === cleanCode; })) {
-      appState.cycles.unshift({
-        code: cleanCode,
-        startDate: nextStart,
-        endDate: nextEnd,
-        targetCount: current.targetCount || 6,
-        groupKey: nextKey.trim(),
-        requireKey: false,
-        status: "Activo",
-        mode: "half_day",
-        holidays: []
-      });
-    }
-
-    appState.activeCycleCode = cleanCode;
-    sessionStorage.removeItem(SESSION_KEY);
-    saveState();
-    showToast("Ciclo anterior cerrado. Vista operativa lista para " + cleanCode);
-    renderAll();
-  });
-
-  document.getElementById("brandForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    const cycleCode = document.getElementById("brandCycleSelect").value;
-    const name = document.getElementById("brandNameInput").value.trim();
-    const customRubro = document.getElementById("brandCustomRubroInput").value.trim();
-    const rubro = customRubro || document.getElementById("brandRubroSelect").value;
-    const isLeader = document.getElementById("brandIsLeaderSelect").value === "true";
-
-    if (!cycleCode || !name || !rubro) {
-      showToast("Completa ciclo, nombre y rubro");
-      return;
-    }
-
-    if (isLeader) {
-      appState.brands.forEach(function (b) {
-        if (b.cycleCode === cycleCode) b.isLeader = false;
-      });
-    }
-
-    appState.brands.push({
-      id: "b_" + Date.now(),
-      cycleCode: cycleCode,
-      name: name,
-      rubro: rubro,
-      isLeader: isLeader
-    });
-
-    const cycleObj = appState.cycles.find(function (c) { return c.code === cycleCode; });
-    generateShiftsForCycle(appState, cycleCode, (cycleObj && cycleObj.mode) || "half_day");
-    saveState();
-    document.getElementById("brandNameInput").value = "";
-    document.getElementById("brandCustomRubroInput").value = "";
-    showToast(name + " agregado al ciclo " + cycleCode);
-    renderAll();
-  });
-
-  // Analítica y exportaciones
-  ["analyticsCycleSelect", "analyticsGranularity", "analyticsFromDate", "analyticsToDate"].forEach(function (id) {
-    document.getElementById(id).addEventListener("change", renderAnalytics);
-  });
-
-  ["adminDetailCycleSelect", "adminDetailRubroFilter", "adminDetailShiftFilter", "adminDetailFromDate", "adminDetailToDate"].forEach(function (id) {
-    document.getElementById(id).addEventListener("change", renderAdminCycleDetail);
-  });
-
-  document.getElementById("btnExportCsv").addEventListener("click", function () {
-    const ctx = getAnalyticsContext();
-    const headers = ["Ciclo", "Fecha", "Jornada", "Emprendedor", "Rubro", "Tickets", "Monto", "Nota"];
-    const rows = ctx.filteredSales.map(function (s) {
-      const b = getBrandById(s.brandId);
-      return [
-        s.cycleCode,
-        s.date,
-        s.shift,
-        b ? b.name : s.brandId,
-        b ? b.rubro : "",
-        s.tickets || 1,
-        s.amount,
-        (s.note || "").replace(/;/g, ",")
-      ];
-    });
-    const csvContent = [headers].concat(rows).map(function (r) {
-      return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(";");
-    }).join("\n");
-    const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "reporte-" + ctx.cycleCode + ".csv";
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast("Archivo CSV descargado");
-  });
-
-  document.getElementById("btnPrintPdf").addEventListener("click", function () {
-    window.print();
-  });
-
-  document.getElementById("btnCopyWhatsapp").addEventListener("click", function () {
-    const txt = document.getElementById("whatsappPreviewBox").textContent;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(function () {
-        showToast("Resumen copiado");
-      }).catch(function () {
-        fallbackCopy(txt);
-      });
-    } else {
-      fallbackCopy(txt);
-    }
-  });
-
-  function fallbackCopy(txt) {
-    const ta = document.createElement("textarea");
-    ta.value = txt;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
-    showToast("Resumen copiado");
-  }
-
+<!-- ... existing code ... -->
   // Render functions
   function renderHeader() {
     const cycle = getActiveCycle();
     if (!cycle) return;
+    const sess = getSession();
+    const isAdmin = sess.role === "admin";
+    const isGroup = sess.role === "group" && sess.cycleCode === cycle.code;
+
     document.getElementById("headerCycleBadge").textContent = cycle.code;
     document.getElementById("headerCycleRange").textContent = cycle.startDate + " – " + cycle.endDate;
     const statusEl = document.getElementById("headerGroupStatus");
     statusEl.textContent = cycle.requireKey ? "Clave activa" : "Acceso abierto";
     statusEl.className = "pill " + (cycle.requireKey ? "warn" : "ok");
+
+    const rolePill = document.getElementById("headerSessionRole");
+    if (isAdmin) {
+      rolePill.textContent = "Rol: Administrador";
+      rolePill.className = "pill ok";
+    } else if (isGroup) {
+      rolePill.textContent = "Rol: Grupo (" + cycle.code + ")";
+      rolePill.className = "pill cycle";
+    } else {
+      rolePill.textContent = "Sin sesión";
+      rolePill.className = "pill warn";
+    }
+
+    document.getElementById("btnLogoutSession").style.display = (isAdmin || isGroup) ? "inline-flex" : "none";
+    document.getElementById("navTabAdmin").style.display = isAdmin ? "inline-flex" : "none";
 
     const pendingCount = appState.shifts.filter(function (s) {
       return s.cycleCode === cycle.code && Boolean(s.pendingBrandId);
@@ -2286,872 +428,24 @@
   }
 
   function renderPos() {
-    const cycle = getActiveCycle();
-    if (!cycle) return;
-
-    const unlocked = isGroupUnlockedForCycle(cycle);
-    document.getElementById("groupLockGate").style.display = unlocked ? "none" : "block";
-    document.getElementById("groupOperationalContent").style.display = unlocked ? "block" : "none";
-
-    if (!unlocked) {
-      document.getElementById("gateCycleCode").textContent = cycle.code;
-      document.getElementById("groupKeyHint").textContent = "Clave configurada en Administrador para este ciclo: " + cycle.groupKey;
-      return;
-    }
-
-    document.getElementById("posCyclePill").textContent = cycle.code;
-    const cycleBrands = getCycleBrands(cycle.code);
-    const cycleSales = appState.sales.filter(function (s) { return s.cycleCode === cycle.code; });
-    const todayIso = formatISO(new Date());
-
-    const totalCycle = cycleSales.reduce(function (acc, s) { return acc + Number(s.amount || 0); }, 0);
-    const todaySalesList = cycleSales.filter(function (s) { return s.date === todayIso; });
-    const todayTotal = todaySalesList.reduce(function (acc, s) { return acc + Number(s.amount || 0); }, 0);
-    const todayAm = todaySalesList.filter(function (s) { return s.shift === "AM"; }).reduce(function (acc, s) { return acc + Number(s.amount || 0); }, 0);
-    const todayPm = todaySalesList.filter(function (s) { return s.shift === "PM"; }).reduce(function (acc, s) { return acc + Number(s.amount || 0); }, 0);
-    const leader = cycleBrands.find(function (b) { return b.isLeader; });
-    const pendingCount = appState.shifts.filter(function (s) { return s.cycleCode === cycle.code && Boolean(s.pendingBrandId); }).length;
-    const shiftStatusText = getShiftStatusLabel(cycle.code);
-
-    document.getElementById("kpiCycleSales").textContent = formatMoney(totalCycle);
-    document.getElementById("kpiCycleTxCount").textContent = cycleSales.length + " registros en el ciclo";
-    document.getElementById("kpiTodaySales").textContent = formatMoney(todayTotal);
-    document.getElementById("kpiTodayBreakdown").textContent = "AM: " + formatMoney(todayAm) + " · PM: " + formatMoney(todayPm);
-    document.getElementById("kpiActiveBrands").textContent = String(cycleBrands.length);
-    document.getElementById("kpiLeaderName").textContent = leader ? "Líder: ★ " + leader.name : "Líder: Sin asignar";
-    document.getElementById("kpiShiftStatus").textContent = shiftStatusText;
-    document.getElementById("kpiPendingShiftsSub").textContent = pendingCount + " pendientes de autorización";
-
-    const saleBrandSelect = document.getElementById("saleBrand");
-    const prevSelectedBrand = saleBrandSelect.value;
-    saleBrandSelect.innerHTML = cycleBrands.length
-      ? cycleBrands.map(function (b) {
-          return '<option value="' + escapeHtml(b.id) + '">' + escapeHtml(b.name) + ' (' + escapeHtml(b.rubro) + ')' + (b.isLeader ? " · ★ Líder" : "") + "</option>";
-        }).join("")
-      : '<option value="">Sin emprendedores en este ciclo</option>';
-    if (cycleBrands.some(function (b) { return b.id === prevSelectedBrand; })) {
-      saleBrandSelect.value = prevSelectedBrand;
-    }
-
-    if (!document.getElementById("saleDate").value) {
-      document.getElementById("saleDate").value = todayIso;
-    }
-
-    const filterBrandSel = document.getElementById("posFilterBrand");
-    const currentFilterBrand = filterBrandSel.value;
-    filterBrandSel.innerHTML = '<option value="">Todos los emprendedores</option>' +
-      cycleBrands.map(function (b) {
-        return '<option value="' + escapeHtml(b.id) + '">' + escapeHtml(b.name) + "</option>";
-      }).join("");
-    if (cycleBrands.some(function (b) { return b.id === currentFilterBrand; })) {
-      filterBrandSel.value = currentFilterBrand;
-    }
-
-    const rosterBody = document.getElementById("posBrandRosterBody");
-    rosterBody.innerHTML = cycleBrands.length
-      ? cycleBrands.map(function (b) {
-          const sum = cycleSales.filter(function (s) { return s.brandId === b.id; }).reduce(function (a, x) { return a + Number(x.amount || 0); }, 0);
-          return (
-            "<tr>" +
-              "<td>" +
-                '<span class="badge" style="background:' + getPastelColorForBrand(b.id, cycle.code) + '; color:#0f172a; border-color:rgba(15,23,42,0.1);">' + escapeHtml(b.name) + "</span>" +
-                (b.isLeader ? '<span class="badge badge-leader" style="margin-left:6px;">★ Líder</span>' : "") +
-              "</td>" +
-              '<td><span class="badge badge-rubro">' + escapeHtml(b.rubro) + "</span></td>" +
-              '<td class="num"><strong>' + formatMoney(sum) + "</strong></td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="3" class="muted">No hay emprendedores registrados en ' + escapeHtml(cycle.code) + ".</td></tr>";
-
-    const fBrand = document.getElementById("posFilterBrand").value;
-    const fShift = document.getElementById("posFilterShift").value;
-    const rows = cycleSales.filter(function (s) {
-      if (fBrand && s.brandId !== fBrand) return false;
-      if (fShift && s.shift !== fShift) return false;
-      return true;
-    });
-
-    const salesBody = document.getElementById("posSalesTableBody");
-    salesBody.innerHTML = rows.length
-      ? rows.map(function (s) {
-          const b = getBrandById(s.brandId);
-          return (
-            "<tr>" +
-              "<td>" + escapeHtml(s.date) + "</td>" +
-              '<td><span class="pill">' + escapeHtml(s.shift) + "</span></td>" +
-              "<td>" + (b ? escapeHtml(b.name) : "—") + "</td>" +
-              '<td><span class="badge badge-rubro">' + (b ? escapeHtml(b.rubro) : "—") + "</span></td>" +
-              '<td class="muted">' + escapeHtml(s.note || "") + "</td>" +
-              '<td class="num">' + Number(s.tickets || 1) + "</td>" +
-              '<td class="num"><strong>' + formatMoney(s.amount) + "</strong></td>" +
-              '<td class="no-print"><button type="button" class="btn btn-sm btn-danger-soft" data-del-sale="' + escapeHtml(s.id) + '">Eliminar</button></td>' +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="8" class="muted">Sin registros de venta para los filtros seleccionados.</td></tr>';
-
-    salesBody.querySelectorAll("[data-del-sale]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const id = btn.dataset.delSale;
-        appState.sales = appState.sales.filter(function (x) { return x.id !== id; });
-        saveState();
-        showToast("Registro de venta eliminado");
-        renderAll();
-      });
-    });
-  }
-
-  function renderPastelShiftChip(shiftObj, cycleCode) {
-    if (!shiftObj) {
-      return '<div class="shift-chip-item" style="background:#f8fafc;"><span class="shift-time-tag">—</span><span class="muted small">Sin turno</span></div>';
-    }
-    const activeBrandId = shiftObj.draftBrandId || shiftObj.brandId;
-    const brand = getBrandById(activeBrandId);
-    const bg = getPastelColorForBrand(activeBrandId, cycleCode);
-    const hasDraft = Boolean(shiftObj.draftBrandId && shiftObj.draftBrandId !== shiftObj.brandId);
-    const hasPending = Boolean(shiftObj.pendingBrandId);
-
-    return (
-      '<div class="shift-chip-item ' + (isShiftEditMode ? "editable" : "") + " " + ((hasDraft || hasPending) ? "has-change" : "") + '" ' +
-      'style="background:' + bg + ';" ' +
-      (isShiftEditMode ? 'draggable="true" data-shift-swap-id="' + escapeHtml(shiftObj.id) + '" ' : "") +
-      'title="' + escapeHtml((brand ? brand.name : "—") + (hasPending ? " · Cambio pendiente" : hasDraft ? " · En borrador" : "")) + '">' +
-        '<div class="shift-chip-main">' +
-          '<span class="shift-time-tag">' + escapeHtml(shiftObj.shift) + "</span>" +
-          '<span class="shift-name-label">' + (brand ? escapeHtml(brand.name) : "—") + "</span>" +
-        "</div>" +
-        (hasPending
-          ? '<span class="badge badge-pending" style="padding:1px 5px; font-size:10px;">Pend.</span>'
-          : (hasDraft ? '<span class="badge badge-pending" style="padding:1px 5px; font-size:10px;">Ed.</span>' : "")) +
-      "</div>"
-    );
-  }
-
-  function renderShifts() {
-    const cycle = getActiveCycle();
-    if (!cycle) return;
-    document.getElementById("shiftsCycleBadge").textContent = cycle.code;
-    document.getElementById("shiftModeSelect").value = cycle.mode || "half_day";
-
-    const holidays = cycle.holidays || [];
-    const holBox = document.getElementById("holidaysList");
-    holBox.innerHTML = holidays.length
-      ? holidays.map(function (h) {
-          return '<span class="chip">' + escapeHtml(h) + ' <button type="button" data-del-hol="' + escapeHtml(h) + '" title="Quitar">×</button></span>';
-        }).join("")
-      : '<span class="small muted">Sin feriados irrenunciables cargados.</span>';
-
-    holBox.querySelectorAll("[data-del-hol]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        cycle.holidays = (cycle.holidays || []).filter(function (d) { return d !== btn.dataset.delHol; });
-        generateShiftsForCycle(appState, cycle.code, cycle.mode || "half_day");
-        saveState();
-        showToast("Feriado eliminado y turnos actualizados");
-        renderAll();
-      });
-    });
-
-    const months = getMonthsBetween(cycle.startDate, cycle.endDate);
-    const monthSel = document.getElementById("shiftMonthFilter");
-    const prevMonth = monthSel.value;
-    monthSel.innerHTML = months.map(function (m) {
-      return '<option value="' + m.key + '">' + m.label + "</option>";
-    }).join("");
-    if (months.some(function (m) { return m.key === prevMonth; })) {
-      monthSel.value = prevMonth;
-    } else if (months.length > 0) {
-      monthSel.value = months[0].key;
-    }
-
-    const cycleShifts = appState.shifts.filter(function (s) { return s.cycleCode === cycle.code; });
-    const uniqueShiftDates = new Set(cycleShifts.map(function (s) { return s.date; }));
-    document.getElementById("workingDaysCount").textContent = String(uniqueShiftDates.size);
-    document.getElementById("assignedSlotsCount").textContent = String(cycleShifts.length);
-
-    const cycleBrands = getCycleBrands(cycle.code);
-    const draftCount = cycleShifts.filter(function (s) { return s.draftBrandId && s.draftBrandId !== s.brandId; }).length;
-    const pendingCount = cycleShifts.filter(function (s) { return Boolean(s.pendingBrandId); }).length;
-    const statusText = getShiftStatusLabel(cycle.code);
-
-    const statusBadge = document.getElementById("shiftValidationStatusBadge");
-    statusBadge.textContent = statusText;
-    statusBadge.className = "badge " + (statusText === "Turnos validados" ? "badge-ok" : "badge-pending");
-
-    const btnEdit = document.getElementById("btnToggleEditShifts");
-    btnEdit.textContent = isShiftEditMode ? "Salir de edición" : "Editar turnos";
-    btnEdit.className = "btn btn-sm " + (isShiftEditMode ? "btn-editing-active" : "");
-
-    const btnValidate = document.getElementById("btnValidateShiftsWithAdmin");
-    btnValidate.disabled = !(draftCount > 0 || isShiftEditMode);
-    document.getElementById("draftChangesCounter").textContent =
-      draftCount + " cambios en borrador · " + pendingCount + " pendiente(s) en admin";
-
-    document.getElementById("shiftEditModeHelp").innerHTML = isShiftEditMode
-      ? "<strong>Modo edición activo:</strong> presiona y arrastra la etiqueta de un emprendedor sobre otro turno para intercambiarlos (confirmación SI/NO). Luego presiona <strong>Validar cambios con administrador</strong>."
-      : "Cada emprendedor se distingue con un color pastel suave. Presiona <strong>Editar turnos</strong> para intercambiar empresas arrastrando sus etiquetas.";
-
-    document.getElementById("brandColorLegend").innerHTML = cycleBrands.map(function (b) {
-      return '<span class="brand-legend-chip" style="background:' + getPastelColorForBrand(b.id, cycle.code) + ';">' +
-        escapeHtml(b.name) + (b.isLeader ? " · ★ Líder" : "") + "</span>";
-    }).join("");
-
-    document.getElementById("shiftSummaryMetrics").innerHTML =
-      '<div class="kpi">' +
-        '<div class="kpi-label">Días Totales Periodo</div>' +
-        '<div class="kpi-value">' + countDaysInclusive(cycle.startDate, cycle.endDate) + "</div>" +
-        '<div class="kpi-sub">' + holidays.length + " feriados irrenunciables excluidos</div>" +
-      "</div>" +
-      '<div class="kpi">' +
-        '<div class="kpi-label">Modalidad Activa</div>' +
-        '<div class="kpi-value" style="font-size:16px;">' + (cycle.mode === "daily" ? "Distribución Diaria" : "Media Jornada (AM/PM)") + "</div>" +
-        '<div class="kpi-sub">Equilibrio y prevención de turnos seguidos</div>' +
-      "</div>" +
-      '<div class="kpi">' +
-        '<div class="kpi-label">Estado de Turnos</div>' +
-        '<div class="kpi-value" style="font-size:16px;">' + escapeHtml(statusText) + "</div>" +
-        '<div class="kpi-sub">' + pendingCount + " solicitud(es) en espera de admin</div>" +
-      "</div>";
-
-    const selectedMonthKey = monthSel.value;
-    const gridBody = document.getElementById("calendarGridBody");
-    if (!selectedMonthKey) {
-      gridBody.innerHTML = '<p class="muted">Sin fechas válidas en el ciclo.</p>';
-      return;
-    }
-
-    const ym = selectedMonthKey.split("-").map(Number);
-    const y = ym[0];
-    const m = ym[1];
-    const firstDay = new Date(y, m - 1, 1);
-    const lastDay = new Date(y, m, 0);
-    const startWeekday = (firstDay.getDay() + 6) % 7;
-    const holidaySet = new Set(holidays);
-
-    const cards = [];
-    for (let i = 0; i < startWeekday; i++) {
-      cards.push("<div></div>");
-    }
-
-    for (let dayNum = 1; dayNum <= lastDay.getDate(); dayNum++) {
-      const dObj = new Date(y, m - 1, dayNum);
-      const iso = formatISO(dObj);
-      const isHoliday = holidaySet.has(iso);
-      const amShift = cycleShifts.find(function (s) { return s.date === iso && s.shift === "AM"; });
-      const pmShift = cycleShifts.find(function (s) { return s.date === iso && s.shift === "PM"; });
-
-      cards.push(
-        '<div class="day-card ' + (isHoliday ? "holiday" : "") + '">' +
-          '<div class="day-top">' +
-            "<span>" + dayNum + " " + shortWeekday(dObj.getDay()) + "</span>" +
-            (isHoliday ? '<span class="badge badge-pending">Feriado</span>' : '<span class="small muted">' + iso.slice(5) + "</span>") +
-          "</div>" +
-          (isHoliday
-            ? '<div class="small muted">Día no laborable (feriado irrenunciable).</div>'
-            : (renderPastelShiftChip(amShift, cycle.code) + renderPastelShiftChip(pmShift, cycle.code))) +
-        "</div>"
-      );
-    }
-
-    gridBody.innerHTML = cards.join("");
-
-    if (isShiftEditMode) {
-      gridBody.querySelectorAll("[data-shift-swap-id]").forEach(function (el) {
-        el.addEventListener("dragstart", function (e) {
-          draggedShiftId = el.dataset.shiftSwapId;
-          if (e.dataTransfer) {
-            e.dataTransfer.effectAllowed = "move";
-            e.dataTransfer.setData("text/plain", draggedShiftId);
-          }
-        });
-
-        el.addEventListener("dragover", function (e) {
-          e.preventDefault();
-          el.classList.add("drag-over");
-        });
-
-        el.addEventListener("dragleave", function () {
-          el.classList.remove("drag-over");
-        });
-
-        el.addEventListener("drop", function (e) {
-          e.preventDefault();
-          el.classList.remove("drag-over");
-          const srcId = draggedShiftId || (e.dataTransfer ? e.dataTransfer.getData("text/plain") : "");
-          const dstId = el.dataset.shiftSwapId;
-          draggedShiftId = null;
-          if (!srcId || !dstId || srcId === dstId) return;
-          const sShift = appState.shifts.find(function (s) { return s.id === srcId; });
-          const tShift = appState.shifts.find(function (s) { return s.id === dstId; });
-          if (sShift && tShift) openSwapModal(sShift, tShift);
-        });
-
-        el.addEventListener("click", function () {
-          if (!draggedShiftId) {
-            draggedShiftId = el.dataset.shiftSwapId;
-            gridBody.querySelectorAll("[data-shift-swap-id]").forEach(function (n) { n.classList.remove("drag-over"); });
-            el.classList.add("drag-over");
-            showToast("Selecciona otro turno para intercambiar");
-          } else if (draggedShiftId === el.dataset.shiftSwapId) {
-            draggedShiftId = null;
-            el.classList.remove("drag-over");
-          } else {
-            const sShift = appState.shifts.find(function (s) { return s.id === draggedShiftId; });
-            const tShift = appState.shifts.find(function (s) { return s.id === el.dataset.shiftSwapId; });
-            gridBody.querySelectorAll("[data-shift-swap-id]").forEach(function (n) { n.classList.remove("drag-over"); });
-            draggedShiftId = null;
-            if (sShift && tShift) openSwapModal(sShift, tShift);
-          }
-        });
-      });
-    }
-
-    const cycleSales = appState.sales.filter(function (s) { return s.cycleCode === cycle.code; });
-    const compBody = document.getElementById("shiftComplianceBody");
-    compBody.innerHTML = cycleBrands.length
-      ? cycleBrands.map(function (b) {
-          const assigned = cycleShifts.filter(function (s) { return s.brandId === b.id; });
-          const amAss = assigned.filter(function (s) { return s.shift === "AM"; }).length;
-          const pmAss = assigned.filter(function (s) { return s.shift === "PM"; }).length;
-          const fulfilled = assigned.filter(function (sh) {
-            return cycleSales.some(function (sl) {
-              return sl.brandId === b.id && sl.date === sh.date && sl.shift === sh.shift;
-            });
-          }).length;
-          const pct = assigned.length > 0 ? Math.round((fulfilled / assigned.length) * 100) : 0;
-          return (
-            "<tr>" +
-              "<td><strong>" + escapeHtml(b.name) + "</strong> " + (b.isLeader ? '<span class="badge badge-leader">★ Líder</span>' : "") + "</td>" +
-              '<td><span class="badge badge-rubro">' + escapeHtml(b.rubro) + "</span></td>" +
-              '<td class="num">' + assigned.length + "</td>" +
-              '<td class="num">' + amAss + " / " + pmAss + "</td>" +
-              '<td class="num">' + fulfilled + "</td>" +
-              '<td class="num"><strong>' + pct + "%</strong></td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="6" class="muted">Sin emprendedores en este ciclo.</td></tr>';
-  }
-
-  function getAnalyticsContext() {
-    const cycleSelect = document.getElementById("analyticsCycleSelect");
-    const prevVal = cycleSelect.value;
-    cycleSelect.innerHTML = appState.cycles.map(function (c) {
-      return '<option value="' + escapeHtml(c.code) + '">' + escapeHtml(c.code) + " (" + escapeHtml(c.status) + ")</option>";
-    }).join("");
-    if (appState.cycles.some(function (c) { return c.code === prevVal; })) {
-      cycleSelect.value = prevVal;
-    } else {
-      cycleSelect.value = appState.activeCycleCode;
-    }
-
-    const cycleCode = cycleSelect.value;
-    const fromDate = document.getElementById("analyticsFromDate").value;
-    const toDate = document.getElementById("analyticsToDate").value;
-
-    const filteredSales = appState.sales.filter(function (s) {
-      if (s.cycleCode !== cycleCode) return false;
-      if (fromDate && s.date < fromDate) return false;
-      if (toDate && s.date > toDate) return false;
-      return true;
-    });
-
-    return { cycleCode: cycleCode, filteredSales: filteredSales, fromDate: fromDate, toDate: toDate };
-  }
-
+<!-- ... existing code ... -->
   function renderAnalytics() {
-    const ctx = getAnalyticsContext();
-    const cycleCode = ctx.cycleCode;
-    const filteredSales = ctx.filteredSales;
-    const fromDate = ctx.fromDate;
-    const toDate = ctx.toDate;
-    const granularity = document.getElementById("analyticsGranularity").value;
-    const cycleBrands = getCycleBrands(cycleCode);
-
-    const totalAmount = filteredSales.reduce(function (a, s) { return a + Number(s.amount || 0); }, 0);
-    const totalTickets = filteredSales.reduce(function (a, s) { return a + Number(s.tickets || 1); }, 0);
-    const avgTicketGroup = totalTickets > 0 ? totalAmount / totalTickets : 0;
-
-    const amAmount = filteredSales.filter(function (s) { return s.shift === "AM"; }).reduce(function (a, s) { return a + Number(s.amount || 0); }, 0);
-    const pmAmount = filteredSales.filter(function (s) { return s.shift === "PM"; }).reduce(function (a, s) { return a + Number(s.amount || 0); }, 0);
-    const amPct = totalAmount > 0 ? Math.round((amAmount / totalAmount) * 100) : 0;
-    const pmPct = totalAmount > 0 ? 100 - amPct : 0;
-
-    document.getElementById("anTotalSales").textContent = formatMoney(totalAmount);
-    document.getElementById("anRangeLabel").textContent = (fromDate || toDate)
-      ? ((fromDate || "Inicio") + " a " + (toDate || "Fin"))
-      : ("Todo " + cycleCode);
-    document.getElementById("anAvgTicketGroup").textContent = formatMoney(avgTicketGroup);
-    document.getElementById("anTotalTickets").textContent = totalTickets + " tickets / " + filteredSales.length + " registros";
-    document.getElementById("anAmPmSplit").textContent = amPct + "% / " + pmPct + "%";
-    document.getElementById("anAmPmAmounts").textContent = "AM: " + formatMoney(amAmount) + " · PM: " + formatMoney(pmAmount);
-
-    const brandStats = cycleBrands.map(function (b) {
-      const bSales = filteredSales.filter(function (s) { return s.brandId === b.id; });
-      const sum = bSales.reduce(function (a, x) { return a + Number(x.amount || 0); }, 0);
-      const tix = bSales.reduce(function (a, x) { return a + Number(x.tickets || 1); }, 0);
-      const avgTicket = tix > 0 ? sum / tix : 0;
-      return { brand: b, sum: sum, tix: tix, avgTicket: avgTicket };
-    }).sort(function (a, b) { return b.sum - a.sum; });
-
-    const topBrand = brandStats[0];
-    document.getElementById("anTopBrand").textContent = topBrand && topBrand.sum > 0 ? topBrand.brand.name : "—";
-    document.getElementById("anTopBrandAmount").textContent = topBrand && topBrand.sum > 0 ? formatMoney(topBrand.sum) : "$0";
-
-    const maxBrandSum = Math.max.apply(null, brandStats.map(function (x) { return x.sum; }).concat([1]));
-    document.getElementById("brandBarsContainer").innerHTML = brandStats.length
-      ? brandStats.map(function (item) {
-          const pct = Math.round((item.sum / maxBrandSum) * 100);
-          return (
-            '<div class="bar-row">' +
-              '<div class="bar-meta">' +
-                "<span><strong>" + escapeHtml(item.brand.name) + "</strong> " + (item.brand.isLeader ? "★" : "") + ' <span class="muted small">(' + escapeHtml(item.brand.rubro) + ")</span></span>" +
-                "<strong>" + formatMoney(item.sum) + "</strong>" +
-              "</div>" +
-              '<div class="bar-track"><div class="bar-fill ' + (item.brand.isLeader ? "leader" : "") + '" style="width:' + pct + '%"></div></div>' +
-            "</div>"
-          );
-        }).join("")
-      : '<p class="muted small">Sin emprendedores en el ciclo.</p>';
-
-    document.getElementById("brandMetricsTableBody").innerHTML = brandStats.length
-      ? brandStats.map(function (item) {
-          return (
-            "<tr>" +
-              "<td><strong>" + escapeHtml(item.brand.name) + "</strong></td>" +
-              '<td><span class="badge badge-rubro">' + escapeHtml(item.brand.rubro) + "</span></td>" +
-              '<td class="num"><strong>' + formatMoney(item.sum) + "</strong></td>" +
-              '<td class="num">' + formatMoney(item.avgTicket) + "</td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="4" class="muted">Sin datos.</td></tr>';
-
-    const rubroMap = new Map();
-    filteredSales.forEach(function (s) {
-      const b = getBrandById(s.brandId);
-      const rName = b ? b.rubro : "Sin rubro";
-      if (!rubroMap.has(rName)) rubroMap.set(rName, { rubro: rName, sum: 0, tix: 0 });
-      const entry = rubroMap.get(rName);
-      entry.sum += Number(s.amount || 0);
-      entry.tix += Number(s.tickets || 1);
-    });
-
-    const rubroList = Array.from(rubroMap.values()).sort(function (a, b) { return b.sum - a.sum; });
-    const maxRubroSum = Math.max.apply(null, rubroList.map(function (x) { return x.sum; }).concat([1]));
-
-    document.getElementById("rubroBarsContainer").innerHTML = rubroList.length
-      ? rubroList.map(function (r) {
-          const pct = Math.round((r.sum / maxRubroSum) * 100);
-          return (
-            '<div class="bar-row">' +
-              '<div class="bar-meta">' +
-                "<span><strong>" + escapeHtml(r.rubro) + "</strong></span>" +
-                "<strong>" + formatMoney(r.sum) + "</strong>" +
-              "</div>" +
-              '<div class="bar-track"><div class="bar-fill alt" style="width:' + pct + '%"></div></div>' +
-            "</div>"
-          );
-        }).join("")
-      : '<p class="muted small">Sin ventas por rubro en este filtro.</p>';
-
-    document.getElementById("rubroMetricsTableBody").innerHTML = rubroList.length
-      ? rubroList.map(function (r) {
-          return (
-            "<tr>" +
-              '<td><span class="badge badge-rubro">' + escapeHtml(r.rubro) + "</span></td>" +
-              '<td class="num"><strong>' + formatMoney(r.sum) + "</strong></td>" +
-              '<td class="num">' + formatMoney(r.tix > 0 ? r.sum / r.tix : 0) + "</td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="3" class="muted">Sin ventas en el rango.</td></tr>';
-
-    const seriesMap = new Map();
-    const labelMap = {
-      daily: "Diaria",
-      weekly: "Semanal",
-      monthly: "Mensual",
-      period: "Período Completo"
-    };
-    document.getElementById("timeSeriesLabel").textContent = labelMap[granularity] || "Mensual";
-
-    filteredSales.forEach(function (s) {
-      let bucketKey = s.date;
-      if (granularity === "monthly") {
-        bucketKey = s.date.slice(0, 7);
-      } else if (granularity === "weekly") {
-        const d = parseISO(s.date);
-        const dayDiff = (d.getDay() + 6) % 7;
-        const monday = new Date(d);
-        monday.setDate(d.getDate() - dayDiff);
-        bucketKey = "Sem. " + formatISO(monday);
-      } else if (granularity === "period") {
-        bucketKey = cycleCode;
-      }
-
-      if (!seriesMap.has(bucketKey)) seriesMap.set(bucketKey, { label: bucketKey, am: 0, pm: 0, total: 0 });
-      const row = seriesMap.get(bucketKey);
-      const amt = Number(s.amount || 0);
-      if (s.shift === "AM") row.am += amt;
-      else row.pm += amt;
-      row.total += amt;
-    });
-
-    const seriesRows = Array.from(seriesMap.values()).sort(function (a, b) { return a.label.localeCompare(b.label); });
-    document.getElementById("timeSeriesTableBody").innerHTML = seriesRows.length
-      ? seriesRows.map(function (r) {
-          return (
-            "<tr>" +
-              "<td><strong>" + escapeHtml(r.label) + "</strong></td>" +
-              '<td class="num">' + formatMoney(r.am) + "</td>" +
-              '<td class="num">' + formatMoney(r.pm) + "</td>" +
-              '<td class="num"><strong>' + formatMoney(r.total) + "</strong></td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="4" class="muted">Sin registros en el rango seleccionado.</td></tr>';
-
-    const topRubro = rubroList[0];
-    const waText = [
-      "*Valles y Estrellas — " + cycleCode + "*",
-      "Filtro: " + ((fromDate || toDate) ? ((fromDate || "Inicio") + " a " + (toDate || "Fin")) : ("Agrupación " + (labelMap[granularity] || "Mensual"))),
-      "Total ventas: *" + formatMoney(totalAmount) + "* (" + totalTickets + " tickets · Ticket prom: " + formatMoney(avgTicketGroup) + ")",
-      "Jornadas: AM " + formatMoney(amAmount) + " (" + amPct + "%) | PM " + formatMoney(pmAmount) + " (" + pmPct + "%)",
-      topBrand && topBrand.sum > 0 ? ("Top marca: " + topBrand.brand.name + " (" + formatMoney(topBrand.sum) + ")") : "Top marca: —",
-      topRubro ? ("Top rubro: " + topRubro.rubro + " (" + formatMoney(topRubro.sum) + ")") : "Top rubro: —"
-    ].join("\n");
-
-    document.getElementById("whatsappPreviewBox").textContent = waText;
-  }
-
-  function renderAdminCycleDetail() {
-    const detailCycleSel = document.getElementById("adminDetailCycleSelect");
-    const prevCycle = detailCycleSel.value;
-    detailCycleSel.innerHTML = appState.cycles.map(function (c) {
-      return '<option value="' + escapeHtml(c.code) + '">' + escapeHtml(c.code) + " (" + escapeHtml(c.status) + ")</option>";
-    }).join("");
-    if (appState.cycles.some(function (c) { return c.code === prevCycle; })) {
-      detailCycleSel.value = prevCycle;
-    } else {
-      detailCycleSel.value = appState.activeCycleCode;
+    const cycle = getActiveCycle();
+    if (cycle && !hasGroupAccess(cycle)) {
+      document.getElementById("anTotalSales").textContent = "Bloqueado";
+      document.getElementById("anRangeLabel").textContent = "Inicia sesión para ver informes";
+      return;
     }
-
-    const cycleCode = detailCycleSel.value;
-    document.getElementById("adminDetailCycleTitle").textContent = cycleCode;
-
-    const cycleBrands = getCycleBrands(cycleCode);
-    const cycleShifts = appState.shifts.filter(function (s) { return s.cycleCode === cycleCode; });
-    const rubros = Array.from(new Set(cycleBrands.map(function (b) { return b.rubro; })));
-
-    const rubroSel = document.getElementById("adminDetailRubroFilter");
-    const prevRubro = rubroSel.value;
-    rubroSel.innerHTML = '<option value="">Todos los rubros</option>' +
-      rubros.map(function (r) { return '<option value="' + escapeHtml(r) + '">' + escapeHtml(r) + "</option>"; }).join("");
-    if (rubros.includes(prevRubro)) rubroSel.value = prevRubro;
-
-    const fRubro = rubroSel.value;
-    const fShift = document.getElementById("adminDetailShiftFilter").value;
-    const fFrom = document.getElementById("adminDetailFromDate").value;
-    const fTo = document.getElementById("adminDetailToDate").value;
-
-    const sales = appState.sales.filter(function (s) {
-      if (s.cycleCode !== cycleCode) return false;
-      if (fShift && s.shift !== fShift) return false;
-      if (fFrom && s.date < fFrom) return false;
-      if (fTo && s.date > fTo) return false;
-      const b = getBrandById(s.brandId);
-      if (fRubro && (!b || b.rubro !== fRubro)) return false;
-      return true;
-    });
-
-    const totalSum = sales.reduce(function (a, s) { return a + Number(s.amount || 0); }, 0);
-    const totalTix = sales.reduce(function (a, s) { return a + Number(s.tickets || 1); }, 0);
-    const avgTicket = totalTix > 0 ? totalSum / totalTix : 0;
-    const amSum = sales.filter(function (s) { return s.shift === "AM"; }).reduce(function (a, s) { return a + Number(s.amount || 0); }, 0);
-    const pmSum = sales.filter(function (s) { return s.shift === "PM"; }).reduce(function (a, s) { return a + Number(s.amount || 0); }, 0);
-    const uniqueDates = Array.from(new Set(sales.map(function (s) { return s.date; })));
-
-    document.getElementById("adminDetailKpis").innerHTML =
-      '<div class="kpi">' +
-        '<div class="kpi-label">Ventas del Ciclo (' + escapeHtml(cycleCode) + ")</div>" +
-        '<div class="kpi-value">' + formatMoney(totalSum) + "</div>" +
-        '<div class="kpi-sub">' + sales.length + " registros · " + totalTix + " tickets</div>" +
-      "</div>" +
-      '<div class="kpi">' +
-        '<div class="kpi-label">Ticket Promedio</div>' +
-        '<div class="kpi-value">' + formatMoney(avgTicket) + "</div>" +
-        '<div class="kpi-sub">Promedio por ticket del filtro</div>' +
-      "</div>" +
-      '<div class="kpi">' +
-        '<div class="kpi-label">Jornada AM vs. PM</div>' +
-        '<div class="kpi-value" style="font-size:17px;">' + formatMoney(amSum) + " / " + formatMoney(pmSum) + "</div>" +
-        '<div class="kpi-sub">' + (amSum >= pmSum ? "Mayor venta en AM" : "Mayor venta en PM") + "</div>" +
-      "</div>" +
-      '<div class="kpi">' +
-        '<div class="kpi-label">Promedio por Fecha</div>' +
-        '<div class="kpi-value">' + formatMoney(uniqueDates.length > 0 ? totalSum / uniqueDates.length : 0) + "</div>" +
-        '<div class="kpi-sub">En ' + uniqueDates.length + " fecha(s) con venta</div>" +
-      "</div>";
-
-    const rubroCrossMap = new Map();
-    sales.forEach(function (s) {
-      const b = getBrandById(s.brandId);
-      const r = b ? b.rubro : "Sin rubro";
-      if (!rubroCrossMap.has(r)) rubroCrossMap.set(r, { rubro: r, am: 0, pm: 0, tix: 0 });
-      const entry = rubroCrossMap.get(r);
-      const amt = Number(s.amount || 0);
-      if (s.shift === "AM") entry.am += amt;
-      else entry.pm += amt;
-      entry.tix += Number(s.tickets || 1);
-    });
-
-    const rubroRows = Array.from(rubroCrossMap.values()).sort(function (a, b) { return (b.am + b.pm) - (a.am + a.pm); });
-    document.getElementById("adminCrossShiftRubroBody").innerHTML = rubroRows.length
-      ? rubroRows.map(function (r) {
-          const tot = r.am + r.pm;
-          return (
-            "<tr>" +
-              '<td><span class="badge badge-rubro">' + escapeHtml(r.rubro) + "</span></td>" +
-              '<td class="num">' + formatMoney(r.am) + "</td>" +
-              '<td class="num">' + formatMoney(r.pm) + "</td>" +
-              '<td class="num"><strong>' + formatMoney(tot) + "</strong></td>" +
-              '<td class="num">' + formatMoney(r.tix > 0 ? tot / r.tix : 0) + "</td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="5" class="muted">Sin datos por rubro para el filtro.</td></tr>';
-
-    const filteredBrands = fRubro ? cycleBrands.filter(function (b) { return b.rubro === fRubro; }) : cycleBrands;
-    document.getElementById("adminCrossBrandShiftBody").innerHTML = filteredBrands.length
-      ? filteredBrands.map(function (b) {
-          const bSales = sales.filter(function (s) { return s.brandId === b.id; });
-          const am = bSales.filter(function (s) { return s.shift === "AM"; }).reduce(function (a, x) { return a + Number(x.amount || 0); }, 0);
-          const pm = bSales.filter(function (s) { return s.shift === "PM"; }).reduce(function (a, x) { return a + Number(x.amount || 0); }, 0);
-          const tot = am + pm;
-          const tix = bSales.reduce(function (a, x) { return a + Number(x.tickets || 1); }, 0);
-          return (
-            "<tr>" +
-              "<td><strong>" + escapeHtml(b.name) + "</strong> " + (b.isLeader ? "★" : "") + "</td>" +
-              '<td class="num">' + formatMoney(am) + "</td>" +
-              '<td class="num">' + formatMoney(pm) + "</td>" +
-              '<td class="num"><strong>' + formatMoney(tot) + "</strong></td>" +
-              '<td class="num">' + formatMoney(tix > 0 ? tot / tix : 0) + "</td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="5" class="muted">Sin emprendedores para el filtro.</td></tr>';
-
-    const dateMap = new Map();
-    sales.forEach(function (s) {
-      if (!dateMap.has(s.date)) dateMap.set(s.date, { date: s.date, am: 0, pm: 0, tix: 0 });
-      const dRow = dateMap.get(s.date);
-      const amt = Number(s.amount || 0);
-      if (s.shift === "AM") dRow.am += amt;
-      else dRow.pm += amt;
-      dRow.tix += Number(s.tickets || 1);
-    });
-
-    const dateRows = Array.from(dateMap.values()).sort(function (a, b) { return b.date.localeCompare(a.date); });
-    document.getElementById("adminCrossDateBody").innerHTML = dateRows.length
-      ? dateRows.map(function (d) {
-          const tot = d.am + d.pm;
-          return (
-            "<tr>" +
-              "<td><strong>" + escapeHtml(d.date) + "</strong></td>" +
-              '<td class="num">' + formatMoney(d.am) + "</td>" +
-              '<td class="num">' + formatMoney(d.pm) + "</td>" +
-              '<td class="num"><strong>' + formatMoney(tot) + "</strong></td>" +
-              '<td class="num">' + formatMoney(d.tix > 0 ? tot / d.tix : 0) + "</td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="5" class="muted">Sin registros por fecha para el filtro.</td></tr>';
-
-    document.getElementById("adminCrossComplianceSalesBody").innerHTML = filteredBrands.length
-      ? filteredBrands.map(function (b) {
-          const assigned = cycleShifts.filter(function (s) { return s.brandId === b.id; });
-          const fulfilled = assigned.filter(function (sh) {
-            return sales.some(function (sl) {
-              return sl.brandId === b.id && sl.date === sh.date && sl.shift === sh.shift;
-            });
-          }).length;
-          const pct = assigned.length > 0 ? Math.round((fulfilled / assigned.length) * 100) : 0;
-          const bSales = sales.filter(function (s) { return s.brandId === b.id; });
-          const tot = bSales.reduce(function (a, x) { return a + Number(x.amount || 0); }, 0);
-          const tix = bSales.reduce(function (a, x) { return a + Number(x.tickets || 1); }, 0);
-          return (
-            "<tr>" +
-              "<td><strong>" + escapeHtml(b.name) + "</strong></td>" +
-              '<td class="num">' + assigned.length + "</td>" +
-              '<td class="num">' + pct + "%</td>" +
-              '<td class="num"><strong>' + formatMoney(tot) + "</strong></td>" +
-              '<td class="num">' + formatMoney(tix > 0 ? tot / tix : 0) + "</td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="5" class="muted">Sin datos de cumplimiento para el filtro.</td></tr>';
-  }
-
+    const ctx = getAnalyticsContext();
+<!-- ... existing code ... -->
   function renderAdmin() {
+    if (!hasAdminAccess()) return;
     const cycle = getActiveCycle();
     if (!cycle) return;
-
-    const pendingShifts = appState.shifts.filter(function (s) { return s.cycleCode === cycle.code && Boolean(s.pendingBrandId); });
-    const pendingBody = document.getElementById("pendingApprovalsBody");
-    pendingBody.innerHTML = pendingShifts.length
-      ? pendingShifts.map(function (sh) {
-          const curB = getBrandById(sh.brandId);
-          const propB = getBrandById(sh.pendingBrandId);
-          return (
-            "<tr>" +
-              "<td>" + escapeHtml(sh.date) + "</td>" +
-              '<td><span class="pill">' + escapeHtml(sh.shift) + "</span></td>" +
-              "<td>" + (curB ? escapeHtml(curB.name) : "—") + "</td>" +
-              "<td><strong>" + (propB ? escapeHtml(propB.name) : "—") + "</strong></td>" +
-              '<td><span class="badge badge-pending">Turnos con cambios pendientes</span></td>' +
-              "<td>" +
-                '<button type="button" class="btn btn-sm btn-success" data-approve-shift="' + escapeHtml(sh.id) + '">Aprobar</button> ' +
-                '<button type="button" class="btn btn-sm btn-danger-soft" data-reject-shift="' + escapeHtml(sh.id) + '">Rechazar</button>' +
-              "</td>" +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="6" class="muted">No hay cambios pendientes en este ciclo (Turnos validados).</td></tr>';
-
-    pendingBody.querySelectorAll("[data-approve-shift]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const sh = appState.shifts.find(function (x) { return x.id === btn.dataset.approveShift; });
-        if (sh && sh.pendingBrandId) {
-          sh.brandId = sh.pendingBrandId;
-          sh.pendingBrandId = null;
-          saveState();
-          showToast("Cambio aprobado: turnos validados para el grupo");
-          renderAll();
-        }
-      });
-    });
-
-    pendingBody.querySelectorAll("[data-reject-shift]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const sh = appState.shifts.find(function (x) { return x.id === btn.dataset.rejectShift; });
-        if (sh) {
-          sh.pendingBrandId = null;
-          saveState();
-          showToast("Cambio rechazado; se conserva el turno vigente");
-          renderAll();
-        }
-      });
-    });
-
-    const cyclesBody = document.getElementById("cyclesTableBody");
-    cyclesBody.innerHTML = appState.cycles.map(function (c) {
-      const enrolled = getCycleBrands(c.code).length;
-      const isCurrent = c.code === appState.activeCycleCode;
-      return (
-        "<tr>" +
-          "<td>" +
-            '<button type="button" class="btn btn-sm" style="font-weight:700;" data-inspect-cycle="' + escapeHtml(c.code) + '">' + escapeHtml(c.code) + "</button>" +
-            (isCurrent ? '<span class="badge badge-ok" style="margin-left:4px;">Activo en operación</span>' : "") +
-          "</td>" +
-          "<td>" + escapeHtml(c.startDate) + " – " + escapeHtml(c.endDate) + "</td>" +
-          '<td class="num">' + enrolled + " / " + Number(c.targetCount || 6) + "</td>" +
-          "<td><code>" + escapeHtml(c.groupKey) + "</code> (" + (c.requireKey ? "Exigida" : "Libre") + ")</td>" +
-          "<td>" + escapeHtml(c.status) + "</td>" +
-          "<td>" +
-            '<button type="button" class="btn btn-sm" data-inspect-cycle="' + escapeHtml(c.code) + '">Ver Analítica</button> ' +
-            '<button type="button" class="btn btn-sm" data-select-cycle="' + escapeHtml(c.code) + '">Activar Ciclo</button>' +
-          "</td>" +
-        "</tr>"
-      );
-    }).join("");
-
-    cyclesBody.querySelectorAll("[data-inspect-cycle]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const code = btn.dataset.inspectCycle;
-        document.getElementById("adminDetailCycleSelect").value = code;
-        document.getElementById("analyticsCycleSelect").value = code;
-        renderAdminCycleDetail();
-        renderAnalytics();
-        document.getElementById("adminCycleDetailPanel").scrollIntoView({ behavior: "smooth", block: "start" });
-        showToast("Analítica cargada para " + code);
-      });
-    });
-
-    cyclesBody.querySelectorAll("[data-select-cycle]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        appState.activeCycleCode = btn.dataset.selectCycle;
-        saveState();
-        showToast("Ciclo operativo cambiado a " + appState.activeCycleCode);
-        renderAll();
-      });
-    });
-
-    const brandCycleSel = document.getElementById("brandCycleSelect");
-    brandCycleSel.innerHTML = appState.cycles.map(function (c) {
-      return '<option value="' + escapeHtml(c.code) + '">' + escapeHtml(c.code) + "</option>";
-    }).join("");
-    brandCycleSel.value = cycle.code;
-
-    const brandsBody = document.getElementById("adminBrandsTableBody");
-    brandsBody.innerHTML = appState.brands.length
-      ? appState.brands.map(function (b) {
-          return (
-            "<tr>" +
-              '<td><span class="pill cycle">' + escapeHtml(b.cycleCode) + "</span></td>" +
-              "<td><strong>" + escapeHtml(b.name) + "</strong></td>" +
-              '<td><span class="badge badge-rubro">' + escapeHtml(b.rubro) + "</span></td>" +
-              "<td>" +
-                (b.isLeader
-                  ? '<span class="badge badge-leader">★ Líder del Grupo</span>'
-                  : '<button type="button" class="btn btn-sm" data-make-leader="' + escapeHtml(b.id) + '">Asignar Líder</button>') +
-              "</td>" +
-              '<td class="no-print"><button type="button" class="btn btn-sm btn-danger-soft" data-del-brand="' + escapeHtml(b.id) + '">Quitar</button></td>' +
-            "</tr>"
-          );
-        }).join("")
-      : '<tr><td colspan="5" class="muted">Sin emprendedores registrados.</td></tr>';
-
-    brandsBody.querySelectorAll("[data-make-leader]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const target = appState.brands.find(function (x) { return x.id === btn.dataset.makeLeader; });
-        if (!target) return;
-        appState.brands.forEach(function (x) {
-          if (x.cycleCode === target.cycleCode) x.isLeader = false;
-        });
-        target.isLeader = true;
-        saveState();
-        showToast(target.name + " marcado como líder de " + target.cycleCode);
-        renderAll();
-      });
-    });
-
-    brandsBody.querySelectorAll("[data-del-brand]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const target = appState.brands.find(function (x) { return x.id === btn.dataset.delBrand; });
-        if (!target) return;
-        appState.brands = appState.brands.filter(function (x) { return x.id !== target.id; });
-        const cycleObj = appState.cycles.find(function (c) { return c.code === target.cycleCode; });
-        generateShiftsForCycle(appState, target.cycleCode, (cycleObj && cycleObj.mode) || "half_day");
-        saveState();
-        showToast("Emprendedor eliminado y turnos recalculados");
-        renderAll();
-      });
-    });
-
-    renderAdminCycleDetail();
-  }
-
-  function renderAll() {
-    renderHeader();
-    renderPos();
-    renderShifts();
-    renderAnalytics();
-    renderAdmin();
-  }
-
+<!-- ... existing code ... -->
   try {
     renderAll();
+    restoreSupabaseSession();
   } catch (err) {
     console.error("Error inicializando la aplicación:", err);
   }
