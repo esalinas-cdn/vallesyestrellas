@@ -385,7 +385,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Gestión de Ciclos (Grupos) y Exportación Consolidada</h2>
-            <p class="card-desc">Crea, edita o elimina ciclos/grupos y descarga el informe consolidado.</p>
+            <p class="card-desc">Crea, edita o elimina ciclos/grupos y descarga el informe ejecutivo consolidado.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <select id="adminReportCycleSelect" class="btn btn-sm"></select>
@@ -436,7 +436,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Estadísticas Ejecutivas del Ciclo / Grupo</h2>
-            <p class="card-desc">Indicadores dinámicos según el ciclo seleccionado y filtros de jornada, fecha o emprendedor.</p>
+            <p class="card-desc">Indicadores dinámicos según el ciclo seleccionado y filtros de jornada, emprendedor o fechas.</p>
           </div>
         </div>
         <div class="form-grid">
@@ -505,6 +505,7 @@
   </div>
 </div>
 
+<!-- Modal para editar ciclo/grupo -->
 <div id="editCycleModal" class="modal-backdrop" role="dialog" aria-modal="true">
   <div class="modal-box">
     <div class="flex-between">
@@ -532,6 +533,7 @@
   const SUPABASE_URL = "https://vlbxriszhwvgepvziiiv.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_LY2IYxqourgQmRkzwaB9rA_pZVVWhTE";
   const STORAGE_KEY = "valles_estrellas_state_v3";
+  const AUTO_SAVE_KEY = "valles_estrellas_autosave_v1";
   const PASTELS = ["#e0f2fe", "#dcfce7", "#ffedd5", "#f3e8ff", "#fef9c3", "#fce7f3"];
 
   let authClient = null;
@@ -548,7 +550,6 @@
   let selectedShiftId = null;
   let syncInFlight = false;
   let autoSaveTimer = null;
-  const AUTO_SAVE_KEY = "valles_estrellas_autosave_v1";
   let autoSaveEnabled = false;
   try { autoSaveEnabled = localStorage.getItem(AUTO_SAVE_KEY) === "1"; } catch (e) {}
 
@@ -648,7 +649,6 @@
     return built;
   }
 
-  // --- Capa de sincronización con tablas Supabase ---
   async function syncFromSupabase(preferredCycleCode) {
     if (!authClient || !authUser || syncInFlight) return;
     syncInFlight = true;
@@ -700,12 +700,12 @@
         const mappedSales = salesRes.data.map(r => ({
           id: r.id,
           cycleCode: r.cycle_code,
-          date: r.date,
+          date: r.date || r.fecha,
           shift: r.shift,
           brandId: r.brand_id,
-          amount: Number(r.amount || 0),
+          amount: Number(r.amount ?? r.monto ?? 0),
           tickets: Number(r.tickets || 1),
-          note: r.note || ""
+          note: r.note || r.producto || ""
         }));
         state.sales = state.sales.filter(s => s.cycleCode !== code).concat(mappedSales);
       }
@@ -1496,38 +1496,74 @@
     document.getElementById(id).addEventListener("change", renderAll);
   });
   document.getElementById("btnAnalyticsPdf").addEventListener("click", () => window.print());
-  document.getElementById("btnExportCyclePdf").addEventListener("click", () => window.print());
   document.getElementById("btnAnalyticsCsv").addEventListener("click", () => document.getElementById("btnExportCycleExcel").click());
-  document.getElementById("btnExportCycleExcel").addEventListener("click", () => {
-    const code = document.getElementById("adminReportCycleSelect").value || state.activeCycleCode;
-    const sales = state.sales.filter(s => s.cycleCode === code);
-    const rows = [
-      ["Fecha", "Jornada", "Emprendedor", "Rubro", "Tickets", "Monto", "Nota"],
-      ...sales.map(s => {
-        const b = brandById(s.brandId);
-        return [s.date, s.shift, b ? b.name : s.brandId, b ? b.rubro : "", s.tickets || 1, s.amount || 0, s.note || ""];
-      })
-    ];
-    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
-    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `informe-${code}.csv`; a.click(); URL.revokeObjectURL(url);
-  });
-  document.getElementById("btnExportCycleWord").addEventListener("click", () => {
-    const code = document.getElementById("adminReportCycleSelect").value || state.activeCycleCode;
-    const sales = state.sales.filter(s => s.cycleCode === code);
-    const html = `<html><head><meta charset="utf-8"></head><body><h1>Informe ${code}</h1><table border="1" cellpadding="6"><tr><th>Fecha</th><th>Jornada</th><th>Monto</th></tr>${sales.map(s => `<tr><td>${s.date}</td><td>${s.shift}</td><td>${money(s.amount)}</td></tr>`).join("")}</table></body></html>`;
-    const blob = new Blob(["\ufeff" + html], { type: "application/msword;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `informe-${code}.doc`; a.click(); URL.revokeObjectURL(url);
-  });
   document.getElementById("btnCopyWhatsapp").addEventListener("click", () => {
     const txt = document.getElementById("whatsappPreviewBox").textContent;
     const ta = document.createElement("textarea");
     ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
     toast("Resumen copiado");
+  });
+
+  document.getElementById("editCycleForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const orig = document.getElementById("editCycleOriginalCode").value;
+    const c = state.cycles.find(x => x.code === orig);
+    if (!c) return;
+    const nextCode = document.getElementById("editCycleCode").value.trim().toUpperCase();
+    c.code = nextCode;
+    c.startDate = document.getElementById("editCycleStart").value;
+    c.endDate = document.getElementById("editCycleEnd").value;
+    c.status = document.getElementById("editCycleStatus").value;
+    state.sales.forEach(s => { if (s.cycleCode === orig) s.cycleCode = nextCode; });
+    state.shifts.forEach(s => { if (s.cycleCode === orig) s.cycleCode = nextCode; });
+    state.brands.forEach(b => { if (b.cycleCode === orig) b.cycleCode = nextCode; });
+    if (state.activeCycleCode === orig) state.activeCycleCode = nextCode;
+    try { await upsertCycleCloud(c); } catch (err) { toast("Error en nube: " + err.message); }
+    saveLocalBackup();
+    document.getElementById("editCycleModal").classList.remove("open");
+    toast("Ciclo actualizado");
+    renderAll();
+  });
+
+  document.getElementById("btnCloseEditCycleModal").addEventListener("click", () => document.getElementById("editCycleModal").classList.remove("open"));
+  document.getElementById("btnCancelEditCycle").addEventListener("click", () => document.getElementById("editCycleModal").classList.remove("open"));
+
+  document.getElementById("authForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const errBox = document.getElementById("authErrorBox");
+    const submitBtn = document.getElementById("btnSubmitAuth");
+    errBox.style.display = "none";
+    if (!authClient) {
+      errBox.textContent = "Cliente Supabase no disponible. Recarga la página.";
+      errBox.style.display = "block";
+      return;
+    }
+    const email = document.getElementById("authEmailInput").value.trim();
+    const password = document.getElementById("authPasswordInput").value;
+    const prevBtnText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Ingresando...";
+    try {
+      const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        errBox.textContent = error.message || "Credenciales inválidas.";
+        errBox.style.display = "block";
+        return;
+      }
+      authUser = data.user || null;
+      authRole = resolveRole(authUser);
+      toast("Sesión iniciada");
+      renderAll();
+      await syncFromSupabase();
+    } catch (err) {
+      errBox.textContent = (err && err.message) || "Error inesperado al iniciar sesión.";
+      errBox.style.display = "block";
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = prevBtnText;
+    }
+  });
+
   async function executeSignOut() {
     try { if (authClient) await authClient.auth.signOut(); } finally {
       authUser = null; authRole = "guest";
