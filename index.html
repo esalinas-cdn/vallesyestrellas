@@ -546,6 +546,40 @@
     } catch (e) {}
   }
 
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(defaultState));
+      const parsed = JSON.parse(raw);
+      return {
+        activeCycleCode: parsed.activeCycleCode || defaultState.activeCycleCode,
+        cycles: Array.isArray(parsed.cycles) && parsed.cycles.length ? parsed.cycles : JSON.parse(JSON.stringify(defaultState.cycles)),
+        brands: Array.isArray(parsed.brands) && parsed.brands.length ? parsed.brands : JSON.parse(JSON.stringify(defaultState.brands)),
+        sales: Array.isArray(parsed.sales) ? parsed.sales : JSON.parse(JSON.stringify(defaultState.sales)),
+        shifts: Array.isArray(parsed.shifts) ? parsed.shifts : []
+      };
+    } catch (e) {
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+  }
+
+  function money(n) {
+    return "$" + Math.round(Number(n) || 0).toLocaleString("es-CL");
+  }
+
+  function brandById(id) {
+    return state.brands.find(b => b.id === id) || state.brands[0] || { id: "", name: "—", rubro: "—" };
+  }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => el.classList.remove("show"), 2500);
+  }
+
   let state = loadState();
   if (!state.shifts || !state.shifts.length) {
     state.cycles.forEach(c => generateCycleShifts(c.code, c.mode));
@@ -805,30 +839,6 @@
       return `<tr><td><strong>${c.code}</strong> ${isCur ? '<span class="badge badge-ok">Activo</span>' : ''}</td><td>${c.startDate} – ${c.endDate}</td><td>${c.status}</td><td style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" data-act-cycle="${c.code}">Activar</button><button type="button" class="btn btn-sm" data-edit-cycle="${c.code}">Editar</button><button type="button" class="btn btn-sm btn-danger-soft" data-del-cycle="${c.code}">Borrar</button></td></tr>`;
     }).join("");
 
-    // Selector de informe en Administrador
-    const repSel = document.getElementById("adminReportCycleSelect");
-    const prevRep = repSel.value;
-    repSel.innerHTML = state.cycles.map(c => `<option value="${c.code}">${c.code}</option>`).join("");
-    if (state.cycles.some(c => c.code === prevRep)) repSel.value = prevRep;
-    else repSel.value = activeCode;
-
-    // Tabla de ciclos/grupos
-    document.getElementById("adminCyclesBody").innerHTML = state.cycles.map(c => {
-      const isCur = c.code === state.activeCycleCode;
-      return `
-        <tr>
-          <td><strong>${c.code}</strong> ${isCur ? '<span class="badge badge-ok">Activo</span>' : ''}</td>
-          <td>${c.startDate} – ${c.endDate}</td>
-          <td>${c.status}</td>
-          <td style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" data-act-cycle="${c.code}">Activar</button>
-            <button type="button" class="btn btn-sm" data-edit-cycle="${c.code}">Editar</button>
-            <button type="button" class="btn btn-sm btn-danger-soft" data-del-cycle="${c.code}">Borrar</button>
-          </td>
-        </tr>
-      `;
-    }).join("");
-
     document.querySelectorAll("[data-act-cycle]").forEach(btn => {
       btn.addEventListener("click", () => {
         state.activeCycleCode = btn.dataset.actCycle;
@@ -950,7 +960,43 @@
   document.getElementById("btnExportCycleExcel").addEventListener("click", () => {
     const code = document.getElementById("adminReportCycleSelect").value;
     const { cycle, sales, totalSales } = buildConsolidatedReportData(code);
-    const lines = [
+    const rows = [
+      ["Ciclo / Grupo", "Periodo", "Estado", "Total Ventas"],
+      [cycle.code, `${cycle.startDate} - ${cycle.endDate}`, cycle.status, totalSales],
+      [],
+      ["Fecha", "Jornada", "Emprendedor", "Rubro", "Tickets", "Monto", "Nota"],
+      ...sales.map(s => {
+        const b = brandById(s.brandId);
+        return [s.date, s.shift, b ? b.name : s.brandId, b ? b.rubro : "", s.tickets || 1, s.amount || 0, s.note || ""];
+      })
+    ];
+    const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `informe-${code}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("Informe Excel (.csv) descargado");
+  });
+
+  document.getElementById("btnExportCyclePdf").addEventListener("click", () => window.print());
+
+  document.getElementById("btnExportCycleWord").addEventListener("click", () => {
+    const code = document.getElementById("adminReportCycleSelect").value;
+    const { cycle, sales, totalSales } = buildConsolidatedReportData(code);
+    const html = `<html><head><meta charset="utf-8"><title>Informe ${code}</title></head><body><h1>Informe Consolidado · ${cycle.code}</h1><p>Periodo: ${cycle.startDate} - ${cycle.endDate} · Estado: ${cycle.status}</p><p><strong>Total Ventas:</strong> ${money(totalSales)}</p><table border="1" cellpadding="6" cellspacing="0"><thead><tr><th>Fecha</th><th>Jornada</th><th>Emprendedor</th><th>Monto</th></tr></thead><tbody>${sales.map(s => `<tr><td>${s.date}</td><td>${s.shift}</td><td>${brandById(s.brandId).name}</td><td>${money(s.amount)}</td></tr>`).join("")}</tbody></table></body></html>`;
+    const blob = new Blob(["\ufeff" + html], { type: "application/msword;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `informe-${code}.doc`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("Informe Word (.doc) descargado");
+  });
+
   document.getElementById("posFilterBrand").addEventListener("change", renderAll);
   document.getElementById("posFilterShift").addEventListener("change", renderAll);
   document.getElementById("shiftMonthFilter").addEventListener("change", renderAll);
@@ -1042,37 +1088,69 @@
   document.getElementById("authForm").addEventListener("submit", async e => {
     e.preventDefault();
     const errBox = document.getElementById("authErrorBox");
+    const submitBtn = document.getElementById("btnSubmitAuth");
     errBox.style.display = "none";
+
     if (!authClient) {
-      errBox.textContent = "Cliente Supabase no disponible.";
+      errBox.textContent = "Cliente Supabase no disponible. Recarga la página.";
       errBox.style.display = "block";
       return;
     }
-    const { data, error } = await authClient.auth.signInWithPassword({
-      email: document.getElementById("authEmailInput").value.trim(),
-      password: document.getElementById("authPasswordInput").value
-    });
-    if (error) {
-      errBox.textContent = error.message;
+
+    const email = document.getElementById("authEmailInput").value.trim();
+    const password = document.getElementById("authPasswordInput").value;
+    const prevBtnText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Ingresando...";
+
+    try {
+      const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        errBox.textContent = error.message || "Credenciales inválidas.";
+        errBox.style.display = "block";
+        return;
+      }
+
+      const sessionRes = await authClient.auth.getSession();
+      const activeUser = (data && data.user) || (sessionRes && sessionRes.data && sessionRes.data.session && sessionRes.data.session.user) || null;
+      if (!activeUser) {
+        errBox.textContent = "No se pudo establecer la sesión activa.";
+        errBox.style.display = "block";
+        return;
+      }
+
+      authUser = activeUser;
+      authRole = resolveRole(authUser);
+      toast("Sesión iniciada");
+      renderAll();
+    } catch (err) {
+      errBox.textContent = (err && err.message) || "Error inesperado al iniciar sesión.";
       errBox.style.display = "block";
-      return;
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = prevBtnText;
     }
-    authUser = data.user || null;
-    authRole = resolveRole(authUser);
-    toast("Sesión iniciada");
-    renderAll();
   });
 
   document.getElementById("btnSignOutAuth").addEventListener("click", async () => {
-    if (authClient) await authClient.auth.signOut();
-    authUser = null;
-    authRole = "guest";
-    toast("Sesión cerrada");
-    renderAll();
+    try {
+      if (authClient) await authClient.auth.signOut();
+    } finally {
+      authUser = null;
+      authRole = "guest";
+      toast("Sesión cerrada");
+      renderAll();
+    }
   });
 
   renderAll();
   if (authClient) {
+    authClient.auth.onAuthStateChange((_event, session) => {
+      authUser = (session && session.user) || null;
+      authRole = resolveRole(authUser);
+      renderAll();
+    });
+
     authClient.auth.getSession().then(({ data }) => {
       authUser = (data && data.session && data.session.user) || null;
       authRole = resolveRole(authUser);
