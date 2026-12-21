@@ -307,7 +307,11 @@
             <h2 class="card-title">Generación y Distribución de Turnos</h2>
             <p class="card-desc">Configura mes, modalidad, feriados irrenunciables y reasigna turnos.</p>
           </div>
-          <button class="btn btn-sm btn-primary" id="btnSendShiftsToAdmin" type="button">Validar cambios con administrador</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm" id="btnToggleManualShiftEdit" type="button" aria-pressed="false">Editar turnos manualmente</button>
+            <button class="btn btn-sm" id="btnOpenQuickAssignShift" type="button">+ Asignar empresa a turno</button>
+            <button class="btn btn-sm btn-primary" id="btnSendShiftsToAdmin" type="button">Validar cambios con administrador</button>
+          </div>
         </div>
         <div class="form-grid">
           <div class="field"><label for="shiftMonthFilter">Mes a visualizar</label><select id="shiftMonthFilter"></select></div>
@@ -522,6 +526,76 @@
   </div>
 </div>
 
+
+<div id="editShiftModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="flex-between">
+      <h3 class="card-title" id="editShiftModalTitle">Editar turno manual</h3>
+      <button type="button" class="btn btn-sm" id="btnCloseEditShiftModal">✕</button>
+    </div>
+    <form id="editShiftForm" class="mt-3" style="display:flex;flex-direction:column;gap:12px;">
+      <input type="hidden" id="editShiftId" />
+      <div class="form-grid">
+        <div class="field"><label for="editShiftDate">Fecha</label><input id="editShiftDate" type="date" required /></div>
+        <div class="field">
+          <label for="editShiftPeriod">Jornada</label>
+          <select id="editShiftPeriod"><option value="AM">AM</option><option value="PM">PM</option></select>
+        </div>
+      </div>
+      <div class="field">
+        <div class="flex-between">
+          <label for="editShiftBrandSelect">Empresa / Emprendedor</label>
+          <button type="button" class="btn btn-sm" id="btnOpenAddCompanyFromShift">+ Nueva empresa</button>
+        </div>
+        <select id="editShiftBrandSelect" required></select>
+      </div>
+      <div class="field">
+        <label for="editShiftApplyMode">Modo de guardado</label>
+        <select id="editShiftApplyMode">
+          <option value="draft">Guardar en borrador (enviar a validación)</option>
+          <option value="pending">Enviar directo a solicitud pendiente</option>
+          <option value="direct">Asignar definitivamente (Admin)</option>
+        </select>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-danger-soft" id="btnDeleteShiftManual" style="display:none;">Eliminar turno</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn" id="btnCancelEditShift">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar turno</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="quickCompanyModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="flex-between">
+      <h3 class="card-title">Agregar empresa al ciclo</h3>
+      <button type="button" class="btn btn-sm" id="btnCloseQuickCompanyModal">✕</button>
+    </div>
+    <form id="quickCompanyForm" class="mt-3" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="field"><label for="quickCompanyName">Nombre / Empresa</label><input id="quickCompanyName" type="text" required placeholder="Ej: Viña Elqui Sur" /></div>
+      <div class="field"><label for="quickCompanyRubro">Rubro</label><input id="quickCompanyRubro" type="text" required placeholder="Ej: Enoturismo" /></div>
+      <div class="field">
+        <label for="quickCompanyLeader">Rol</label>
+        <select id="quickCompanyLeader"><option value="false">Emprendedor/a</option><option value="true">Líder del Grupo</option></select>
+      </div>
+      <div class="field">
+        <label for="quickCompanyAssignShift">Asignar de inmediato a turno (opcional)</label>
+        <select id="quickCompanyAssignShift">
+          <option value="">No asignar ahora</option>
+          <option value="next_empty_or_draft">Seleccionar en el editor de turno</option>
+        </select>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn" id="btnCancelQuickCompany">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Crear y guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -544,6 +618,7 @@
   let authUser = null;
   let authRole = "guest";
   let selectedShiftId = null;
+  let manualShiftEditMode = false;
   let syncInFlight = false;
   let autoSaveTimer = null;
   let autoSaveEnabled = false;
@@ -939,6 +1014,11 @@
         cal.querySelectorAll("[data-sh]").forEach(el => {
           el.addEventListener("click", async () => {
             const id = el.dataset.sh;
+            const sh = state.shifts.find(x => x.id === id);
+            if (manualShiftEditMode) {
+              openEditShiftModal(sh);
+              return;
+            }
             if (!selectedShiftId) {
               selectedShiftId = id;
               toast("Selecciona otro turno para intercambiar");
@@ -1238,7 +1318,153 @@
   document.getElementById("btnAutoSaveToggle").addEventListener("click", async () => {
     autoSaveEnabled = !autoSaveEnabled;
     try { localStorage.setItem(AUTO_SAVE_KEY, autoSaveEnabled ? "1" : "0"); } catch (e) {}
-    configureAutoSaveLoop();
+  
+  function populateShiftBrandSelect(selectedId) {
+    const brands = getCycleBrands(state.activeCycleCode);
+    const sel = document.getElementById("editShiftBrandSelect");
+    sel.innerHTML = brands.map(b => `<option value="${b.id}">${b.name} (${b.rubro})</option>`).join("");
+    if (selectedId && brands.some(b => b.id === selectedId)) sel.value = selectedId;
+  }
+
+  function openEditShiftModal(shiftObj, defaultDate, defaultPeriod) {
+    const activeCycle = state.cycles.find(c => c.code === state.activeCycleCode);
+    populateShiftBrandSelect(shiftObj ? (shiftObj.draftBrandId || shiftObj.brandId) : "");
+    document.getElementById("editShiftModalTitle").textContent = shiftObj ? "Editar turno manual" : "Crear turno manual";
+    document.getElementById("editShiftId").value = shiftObj ? shiftObj.id : "";
+    document.getElementById("editShiftDate").value = shiftObj ? shiftObj.date : (defaultDate || (activeCycle && activeCycle.startDate) || toISO(new Date()));
+    document.getElementById("editShiftPeriod").value = shiftObj ? shiftObj.shift : (defaultPeriod || "AM");
+    document.getElementById("editShiftApplyMode").value = authRole === "admin" ? "direct" : "draft";
+    document.getElementById("btnDeleteShiftManual").style.display = shiftObj ? "inline-flex" : "none";
+    document.getElementById("editShiftModal").classList.add("open");
+  }
+
+  document.getElementById("btnToggleManualShiftEdit").addEventListener("click", () => {
+    manualShiftEditMode = !manualShiftEditMode;
+    selectedShiftId = null;
+    const btn = document.getElementById("btnToggleManualShiftEdit");
+    btn.setAttribute("aria-pressed", manualShiftEditMode ? "true" : "false");
+    btn.classList.toggle("btn-primary", manualShiftEditMode);
+    toast(manualShiftEditMode ? "Modo edición manual activo: clic en turno para editar" : "Modo intercambio rápido activo");
+    renderAll();
+  });
+
+  document.getElementById("btnOpenQuickAssignShift").addEventListener("click", () => {
+    openEditShiftModal(null);
+  });
+
+  document.getElementById("btnOpenAddCompanyFromShift").addEventListener("click", () => {
+    document.getElementById("quickCompanyModal").classList.add("open");
+  });
+
+  ["btnCloseEditShiftModal", "btnCancelEditShift"].forEach(id =>
+    document.getElementById(id).addEventListener("click", () => document.getElementById("editShiftModal").classList.remove("open"))
+  );
+  ["btnCloseQuickCompanyModal", "btnCancelQuickCompany"].forEach(id =>
+    document.getElementById(id).addEventListener("click", () => document.getElementById("quickCompanyModal").classList.remove("open"))
+  );
+
+  document.getElementById("quickCompanyForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = state.activeCycleCode;
+    const isLeader = document.getElementById("quickCompanyLeader").value === "true";
+    const newBrand = {
+      id: "b_" + Date.now(),
+      cycleCode: code,
+      name: document.getElementById("quickCompanyName").value.trim(),
+      rubro: document.getElementById("quickCompanyRubro").value.trim(),
+      isLeader
+    };
+    if (!newBrand.name || !newBrand.rubro) return;
+
+    if (isLeader) {
+      for (const b of getCycleBrands(code)) {
+        b.isLeader = false;
+        try { await upsertBrandCloud(b); } catch (err) {}
+      }
+    }
+    try { await upsertBrandCloud(newBrand); } catch (err) { toast("Error en nube: " + err.message); }
+    state.brands.push(newBrand);
+    saveLocalBackup();
+
+    const assignMode = document.getElementById("quickCompanyAssignShift").value;
+    document.getElementById("quickCompanyModal").classList.remove("open");
+    e.target.reset();
+    renderAll();
+
+    if (assignMode === "next_empty_or_draft") {
+      const existingId = document.getElementById("editShiftId").value;
+      const existing = state.shifts.find(s => s.id === existingId);
+      openEditShiftModal(existing || null);
+      document.getElementById("editShiftBrandSelect").value = newBrand.id;
+    }
+    toast("Empresa agregada al ciclo");
+  });
+
+  document.getElementById("editShiftForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = state.activeCycleCode;
+    const idInput = document.getElementById("editShiftId").value;
+    const dateVal = document.getElementById("editShiftDate").value;
+    const shiftVal = document.getElementById("editShiftPeriod").value;
+    const brandId = document.getElementById("editShiftBrandSelect").value;
+    const applyMode = document.getElementById("editShiftApplyMode").value;
+
+    if (applyMode === "direct" && authRole !== "admin") {
+      toast("Solo administrador puede asignar definitivamente; se guardará como pendiente");
+    }
+
+    let sh = state.shifts.find(x => x.id === idInput) ||
+             state.shifts.find(x => x.cycleCode === code && x.date === dateVal && x.shift === shiftVal);
+
+    if (!sh) {
+      sh = {
+        id: "sh_" + code + "_" + dateVal + "_" + shiftVal,
+        cycleCode: code,
+        date: dateVal,
+        shift: shiftVal,
+        brandId,
+        draftBrandId: null,
+        pendingBrandId: null
+      };
+      state.shifts.push(sh);
+    } else {
+      sh.date = dateVal;
+      sh.shift = shiftVal;
+    }
+
+    if (applyMode === "direct" && authRole === "admin") {
+      sh.brandId = brandId;
+      sh.draftBrandId = null;
+      sh.pendingBrandId = null;
+    } else if (applyMode === "pending") {
+      sh.pendingBrandId = brandId;
+      sh.draftBrandId = null;
+    } else {
+      sh.draftBrandId = brandId;
+    }
+
+    saveLocalBackup();
+    try { await upsertShiftsCloud([sh]); } catch (err) { toast("Error al guardar turno: " + err.message); }
+    document.getElementById("editShiftModal").classList.remove("open");
+    toast("Turno actualizado manualmente");
+    renderAll();
+  });
+
+  document.getElementById("btnDeleteShiftManual").addEventListener("click", async () => {
+    const id = document.getElementById("editShiftId").value;
+    if (!id) return;
+    if (authClient && authUser) {
+      const { error } = await authClient.from("turnos_mensuales").delete().eq("id", id);
+      if (error) { toast("No se pudo eliminar en nube: " + error.message); return; }
+    }
+    state.shifts = state.shifts.filter(x => x.id !== id);
+    saveLocalBackup();
+    document.getElementById("editShiftModal").classList.remove("open");
+    toast("Turno eliminado");
+    renderAll();
+  });
+
+  configureAutoSaveLoop();
     toast(autoSaveEnabled ? "Guardado automático activado (cada 30s)" : "Guardado automático desactivado");
     if (autoSaveEnabled && authClient && authUser) {
       await syncFromSupabase(state.activeCycleCode);
