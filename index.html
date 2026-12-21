@@ -787,16 +787,30 @@
       }
 
       if (Array.isArray(shiftsRes.data)) {
-        const mappedShifts = shiftsRes.data.map(r => ({
-          id: r.id,
-          cycleCode: r.cycle_code,
-          date: r.date,
-          shift: r.shift,
-          brandId: r.brand_id,
-          draftBrandId: r.draft_brand_id || null,
-          pendingBrandId: r.pending_brand_id || null
-        }));
-        state.shifts = state.shifts.filter(s => s.cycleCode !== code).concat(mappedShifts);
+        const cycleBrands = getCycleBrands(code);
+        const resolveBrand = (val) => {
+          if (!val) return null;
+          const match = cycleBrands.find(b => b.id === val || b.name === val);
+          return match ? match.id : val;
+        };
+        const mappedShifts = shiftsRes.data.map(r => {
+          const m = mapShiftFromRow(r, code);
+          const rawDraft = r.draft_brand_id || r.draft_empresa_id || r.draft_brand_name || null;
+          const rawPending = r.pending_brand_id || r.pending_empresa_id || r.pending_brand_name || null;
+          const rawBrand = r.brand_id || r.empresa_id || r.brand_name || m.brandId;
+          return {
+            id: m.id,
+            cycleCode: m.cycleCode,
+            date: m.date,
+            shift: m.shift,
+            brandId: resolveBrand(rawBrand) || "",
+            draftBrandId: resolveBrand(rawDraft),
+            pendingBrandId: resolveBrand(rawPending)
+          };
+        });
+        const cloudIds = new Set(mappedShifts.map(s => s.id));
+        const localOnlyDrafts = state.shifts.filter(s => s.cycleCode === code && !cloudIds.has(s.id) && (s.draftBrandId || s.pendingBrandId));
+        state.shifts = state.shifts.filter(s => s.cycleCode !== code).concat(mappedShifts, localOnlyDrafts);
       }
 
       saveLocalBackup();
@@ -804,7 +818,7 @@
     } catch (err) {
       console.error("Sync error:", err);
       setSyncPill("Nube: error / caché", "warn");
-      toast("No se pudo sincronizar con Supabase: " + (err.message || "revisa RLS/tablas"));
+      toast("No se pudo sincronizar con Supabase: " + (err.message || "revisa RLS/tablas") + " (se conservan turnos locales)");
     } finally {
       syncInFlight = false;
       renderAll();
@@ -839,20 +853,81 @@
     if (error) throw error;
   }
 
+  let turnosSchemaMode = null; // "brand_id" | "empresa_id" | "legacy_json"
+
+  function mapShiftFromRow(r, fallbackCycleCode) {
+    const code = r.cycle_code || fallbackCycleCode;
+    const dateVal = r.date || r.fecha || "";
+    const shiftVal = r.shift || r.jornada || "AM";
+    const brandId = r.brand_id || r.empresa_id || r.emprendedor_id || r.brandId || "";
+    return {
+      id: String(r.id || ("sh_" + code + "_" + dateVal + "_" + shiftVal)),
+      cycleCode: code,
+      date: dateVal,
+      shift: shiftVal,
+      brandId,
+      draftBrandId: r.draft_brand_id || r.draftBrandId || null,
+      pendingBrandId: r.pending_brand_id || r.pendingBrandId || null
+    };
+  }
+
   async function upsertShiftsCloud(rows) {
     if (!authClient || !authUser || !rows.length) return;
-    const payload = rows.map(sh => ({
-      id: sh.id,
-      cycle_code: sh.cycleCode,
-      date: sh.date,
-      shift: sh.shift,
-      brand_id: sh.brandId,
-      draft_brand_id: sh.draftBrandId || null,
-      pending_brand_id: sh.pendingBrandId || null,
-      updated_at: new Date().toISOString()
-    }));
-    const { error } = await authClient.from("turnos_mensuales").upsert(payload, { onConflict: "cycle_code,date,shift" });
-    if (error) throw error;
+    const nowIso = new Date().toISOString();
+
+    const buildPayload = (mode) => rows.map(sh => {
+      const base = {
+        id: sh.id,
+        cycle_code: sh.cycleCode,
+        date: sh.date,
+        shift: sh.shift,
+        updated_at: nowIso
+      };
+      if (mode === "empresa_id") {
+        return Object.assign(base, {
+          empresa_id: sh.brandId,
+          draft_empresa_id: sh.draftBrandId || null,
+          pending_empresa_id: sh.pendingBrandId || null
+        });
+      }
+      if (mode === "legacy_json") {
+        return {
+          id: sh.id,
+          cycle_code: sh.cycleCode,
+          date: sh.date,
+          shift: sh.shift,
+          brand_name: (brandById(sh.brandId) && brandById(sh.brandId).name) || sh.brandId,
+          draft_brand_name: sh.draftBrandId ? ((brandById(sh.draftBrandId) && brandById(sh.draftBrandId).name) || sh.draftBrandId) : null,
+          pending_brand_name: sh.pendingBrandId ? ((brandById(sh.pendingBrandId) && brandById(sh.pendingBrandId).name) || sh.pendingBrandId) : null,
+          updated_at: nowIso
+        };
+      }
+      return Object.assign(base, {
+        brand_id: sh.brandId,
+        draft_brand_id: sh.draftBrandId || null,
+        pending_brand_id: sh.pendingBrandId || null
+      });
+    });
+
+    const modesToTry = turnosSchemaMode
+      ? [turnosSchemaMode, "brand_id", "empresa_id", "legacy_json"].filter((v, i, a) => a.indexOf(v) === i)
+      : ["brand_id", "empresa_id", "legacy_json"];
+
+    let lastErr = null;
+    for (const mode of modesToTry) {
+      const { error } = await authClient
+        .from("turnos_mensuales")
+        .upsert(buildPayload(mode), { onConflict: "cycle_code,date,shift" });
+      if (!error) {
+        turnosSchemaMode = mode;
+        return;
+      }
+      lastErr = error;
+      const msg = String(error.message || "");
+      const isMissingCol = msg.includes("schema cache") || msg.includes("column") || error.code === "PGRST204" || error.code === "42703";
+      if (!isMissingCol) throw error;
+    }
+    throw lastErr;
   }
 
   function resolveRole(user) {
