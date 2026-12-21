@@ -756,6 +756,10 @@
       if (salesRes.error) throw salesRes.error;
       if (shiftsRes.error) throw shiftsRes.error;
 
+      const localBrandsForCycle = state.brands.filter(b => b.cycleCode === code);
+      const localSalesForCycle = state.sales.filter(s => s.cycleCode === code);
+      const localShiftsForCycle = state.shifts.filter(s => s.cycleCode === code);
+
       if (Array.isArray(empRes.data) && empRes.data.length) {
         const mappedEmp = empRes.data.map(r => ({
           id: r.id,
@@ -764,7 +768,9 @@
           rubro: r.rubro,
           isLeader: Boolean(r.is_leader)
         }));
-        state.brands = state.brands.filter(b => b.cycleCode !== code).concat(mappedEmp);
+        const cloudEmpIds = new Set(mappedEmp.map(b => b.id));
+        const localOnlyEmp = localBrandsForCycle.filter(b => !cloudEmpIds.has(b.id));
+        state.brands = state.brands.filter(b => b.cycleCode !== code).concat(mappedEmp, localOnlyEmp);
       }
 
       if (Array.isArray(salesRes.data)) {
@@ -782,8 +788,13 @@
             tickets: Number(r.tickets || 1),
             note: r.note || r.producto || ""
           };
-        }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-        state.sales = state.sales.filter(s => s.cycleCode !== code).concat(mappedSales);
+        });
+        const cloudSaleIds = new Set(mappedSales.map(s => s.id));
+        const localOnlySales = localSalesForCycle.filter(s => !cloudSaleIds.has(s.id));
+        const mergedSales = mappedSales.concat(localOnlySales).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        if (mergedSales.length || !localSalesForCycle.length) {
+          state.sales = state.sales.filter(s => s.cycleCode !== code).concat(mergedSales);
+        }
       }
 
       if (Array.isArray(shiftsRes.data)) {
@@ -808,9 +819,26 @@
             pendingBrandId: resolveBrand(rawPending)
           };
         });
-        const cloudIds = new Set(mappedShifts.map(s => s.id));
-        const localOnlyDrafts = state.shifts.filter(s => s.cycleCode === code && !cloudIds.has(s.id) && (s.draftBrandId || s.pendingBrandId));
-        state.shifts = state.shifts.filter(s => s.cycleCode !== code).concat(mappedShifts, localOnlyDrafts);
+        const localShiftMap = new Map(localShiftsForCycle.map(s => [s.id, s]));
+        const cloudShiftIds = new Set(mappedShifts.map(s => s.id));
+        const mergedShifts = mappedShifts.map(cs => {
+          const ls = localShiftMap.get(cs.id);
+          if (!ls) return cs;
+          return {
+            id: cs.id,
+            cycleCode: cs.cycleCode,
+            date: cs.date,
+            shift: cs.shift,
+            brandId: cs.brandId || ls.brandId || "",
+            draftBrandId: ls.draftBrandId || cs.draftBrandId || null,
+            pendingBrandId: ls.pendingBrandId || cs.pendingBrandId || null
+          };
+        });
+        const localOnlyShifts = localShiftsForCycle.filter(s => !cloudShiftIds.has(s.id));
+        const finalShifts = mergedShifts.concat(localOnlyShifts);
+        if (finalShifts.length || !localShiftsForCycle.length) {
+          state.shifts = state.shifts.filter(s => s.cycleCode !== code).concat(finalShifts);
+        }
       }
 
       saveLocalBackup();
@@ -1379,7 +1407,11 @@
     if (autoSaveEnabled) {
       autoSaveTimer = setInterval(async () => {
         if (authClient && authUser && !syncInFlight) {
-          await syncFromSupabase(state.activeCycleCode);
+          saveLocalBackup();
+          const cycleShifts = state.shifts.filter(s => s.cycleCode === state.activeCycleCode && (s.draftBrandId || s.pendingBrandId));
+          if (cycleShifts.length) {
+            try { await upsertShiftsCloud(cycleShifts); } catch (e) {}
+          }
         }
       }, 30000);
     }
