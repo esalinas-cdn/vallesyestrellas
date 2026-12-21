@@ -175,6 +175,46 @@
     width: 100%; max-width: 430px; background: #ffffff; border-radius: 16px; padding: 24px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   }
+  .shift-picker-menu {
+    position: fixed;
+    z-index: 95;
+    min-width: 230px;
+    max-width: 290px;
+    max-height: 280px;
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+    padding: 6px;
+  }
+  .shift-picker-header {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    padding: 4px 8px 6px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+  .shift-picker-item {
+    width: 100%;
+    appearance: none;
+    border: none;
+    background: transparent;
+    text-align: left;
+    padding: 7px 9px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .shift-picker-item:hover { background: var(--surface-2); }
+  .shift-picker-item.active { background: var(--primary-soft); color: var(--primary); }
   @media print {
     .topbar, .nav-bar, .toast, .modal-backdrop { display: none !important; }
     body { background: #fff; }
@@ -308,8 +348,6 @@
             <p class="card-desc">Configura mes, modalidad, feriados irrenunciables y reasigna turnos.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-sm" id="btnToggleManualShiftEdit" type="button" aria-pressed="false">Editar turnos manualmente</button>
-            <button class="btn btn-sm" id="btnOpenQuickAssignShift" type="button">+ Asignar empresa a turno</button>
             <button class="btn btn-sm btn-primary" id="btnSendShiftsToAdmin" type="button">Validar cambios con administrador</button>
           </div>
         </div>
@@ -324,7 +362,7 @@
 
       <div class="card mt-4">
         <div class="card-header">
-          <div><h2 class="card-title">Calendario de Turnos (AM / PM)</h2><p class="card-desc">Colores pasteles por emprendedor · Haz clic en una etiqueta para intercambiar.</p></div>
+          <div><h2 class="card-title">Calendario de Turnos (AM / PM)</h2><p class="card-desc">Colores pasteles por emprendedor · Haz clic en un turno para asignar o cambiar la empresa.</p></div>
         </div>
         <div class="brand-legend" id="brandColorLegend"></div>
         <div class="calendar-grid">
@@ -978,6 +1016,70 @@
     }
   }
 
+  let activeShiftPickerEl = null;
+  function closeShiftPickerDropdown() {
+    if (activeShiftPickerEl && activeShiftPickerEl.parentNode) {
+      activeShiftPickerEl.parentNode.removeChild(activeShiftPickerEl);
+    }
+    activeShiftPickerEl = null;
+  }
+  document.addEventListener("click", (ev) => {
+    if (activeShiftPickerEl && !activeShiftPickerEl.contains(ev.target)) {
+      closeShiftPickerDropdown();
+    }
+  });
+
+  function openShiftPickerDropdown(anchorEl, shiftId) {
+    closeShiftPickerDropdown();
+    const sh = state.shifts.find(x => x.id === shiftId);
+    if (!sh) return;
+    const brands = getCycleBrands(sh.cycleCode);
+    const currentId = sh.draftBrandId || sh.brandId;
+
+    const menu = document.createElement("div");
+    menu.className = "shift-picker-menu";
+    menu.innerHTML = `<div class="shift-picker-header">Turno ${sh.date} · ${sh.shift}</div>` +
+      brands.map((b, i) => {
+        const isCur = b.id === currentId;
+        return `<button type="button" class="shift-picker-item ${isCur ? "active" : ""}" data-pick-brand="${b.id}">
+          <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PASTELS[i % PASTELS.length]};border:1px solid rgba(15,23,42,.2);margin-right:6px;"></span>${b.name}</span>
+          <span class="muted" style="font-size:11px;">${isCur ? "✓" : b.rubro}</span>
+        </button>`;
+      }).join("");
+
+    document.body.appendChild(menu);
+    activeShiftPickerEl = menu;
+
+    const rect = anchorEl.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    let left = rect.left;
+    if (left + menuRect.width > window.innerWidth - 12) left = window.innerWidth - menuRect.width - 12;
+    if (left < 12) left = 12;
+    let top = rect.bottom + 6;
+    if (top + menuRect.height > window.innerHeight - 12) top = Math.max(12, rect.top - menuRect.height - 6);
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+
+    menu.querySelectorAll("[data-pick-brand]").forEach(btn => {
+      btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const pickedId = btn.dataset.pickBrand;
+        if (authRole === "admin") {
+          sh.brandId = pickedId;
+          sh.draftBrandId = null;
+          sh.pendingBrandId = null;
+        } else {
+          sh.draftBrandId = pickedId;
+        }
+        saveLocalBackup();
+        try { await upsertShiftsCloud([sh]); } catch (err) {}
+        closeShiftPickerDropdown();
+        toast(authRole === "admin" ? "Empresa asignada al turno" : "Cambio guardado en borrador");
+        renderAll();
+      });
+    });
+  }
+
   function renderAll() {
     const activeCode = state.activeCycleCode;
     const activeCycle = state.cycles.find(c => c.code === activeCode) || state.cycles[0];
@@ -1111,30 +1213,10 @@
         }
         cal.innerHTML = cards.join("");
         cal.querySelectorAll("[data-sh]").forEach(el => {
-          el.addEventListener("click", async () => {
+          el.addEventListener("click", (ev) => {
+            ev.stopPropagation();
             const id = el.dataset.sh;
-            const sh = state.shifts.find(x => x.id === id);
-            if (manualShiftEditMode) {
-              openEditShiftModal(sh);
-              return;
-            }
-            if (!selectedShiftId) {
-              selectedShiftId = id;
-              toast("Selecciona otro turno para intercambiar");
-            } else if (selectedShiftId !== id) {
-              const a = state.shifts.find(x => x.id === selectedShiftId);
-              const b = state.shifts.find(x => x.id === id);
-              if (a && b) {
-                const tmp = a.draftBrandId || a.brandId;
-                a.draftBrandId = b.draftBrandId || b.brandId;
-                b.draftBrandId = tmp;
-                saveLocalBackup();
-                try { await upsertShiftsCloud([a, b]); } catch (e) {}
-                toast("Intercambio guardado en borrador");
-              }
-              selectedShiftId = null;
-              renderAll();
-            }
+            openShiftPickerDropdown(el, id);
           });
         });
       }
