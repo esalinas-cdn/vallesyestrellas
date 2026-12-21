@@ -790,7 +790,9 @@
     for (const r of rows) {
       const jsonObj = r && r.datos_turnos && typeof r.datos_turnos === "object" ? r.datos_turnos : null;
       if (!jsonObj) continue;
+      const curCycleLeg = state.cycles.find(c => c.code === cycleCode);
       for (const [dateIso, dayShifts] of Object.entries(jsonObj)) {
+        if (curCycleLeg && ((curCycleLeg.startDate && dateIso < curCycleLeg.startDate) || (curCycleLeg.endDate && dateIso > curCycleLeg.endDate))) continue;
         if (!dayShifts || typeof dayShifts !== "object") continue;
         for (const period of ["AM", "PM"]) {
           const rawName = dayShifts[period.toLowerCase()] || dayShifts[period];
@@ -871,9 +873,20 @@
       }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
       state.sales = state.sales.filter(s => s.cycleCode !== code).concat(mappedSales);
 
+      const curCycle = state.cycles.find(c => c.code === code);
+      const inCycleRange = (iso) => {
+        if (!iso || !curCycle) return true;
+        if (curCycle.startDate && iso < curCycle.startDate) return false;
+        if (curCycle.endDate && iso > curCycle.endDate) return false;
+        return true;
+      };
       const rawShiftRows = shiftsRes.data || [];
-      const relationalRows = rawShiftRows.filter(r => r.date && r.shift && (!r.cycle_code || r.cycle_code === code));
-      const legacyRows = rawShiftRows.filter(r => r.datos_turnos && (!r.cycle_code || r.cycle_code === code));
+      const relationalRows = rawShiftRows.filter(r => {
+        const d = r.date || r.fecha || "";
+        const sh = r.shift || r.jornada || "";
+        return d && sh && r.cycle_code === code && inCycleRange(d);
+      });
+      const legacyRows = rawShiftRows.filter(r => r.datos_turnos && r.cycle_code === code);
 
       let mappedShifts = [];
       if (relationalRows.length) {
@@ -936,6 +949,20 @@
       updated_at: new Date().toISOString()
     }, { onConflict: "id" });
     if (error) throw error;
+  }
+
+  async function purgeShiftsOutsideCycleRange(cycle) {
+    if (!authClient || !authUser || !isAdmin() || !cycle) return;
+    try {
+      if (cycle.startDate) {
+        await authClient.from("turnos_mensuales").delete().eq("cycle_code", cycle.code).lt("date", cycle.startDate);
+      }
+      if (cycle.endDate) {
+        await authClient.from("turnos_mensuales").delete().eq("cycle_code", cycle.code).gt("date", cycle.endDate);
+      }
+    } catch (e) {
+      console.warn("Purge out-of-range shifts warning:", e);
+    }
   }
 
   let turnosSchemaMode = null;
@@ -1756,6 +1783,7 @@ AM: ${money(anAm)} (${amPct}%) · PM: ${money(anPm)} (${pmPct}%)`;
     saveLocalBackup();
     try {
       await upsertCycleCloud(c);
+      await purgeShiftsOutsideCycleRange(c);
       await upsertShiftsCloud(built);
       toast("Turnos sincronizados en nube");
     } catch (err) {
@@ -1873,7 +1901,12 @@ AM: ${money(anAm)} (${amPct}%) · PM: ${money(anPm)} (${pmPct}%)`;
     state.shifts.forEach(s => { if (s.cycleCode === orig) s.cycleCode = nextCode; });
     state.brands.forEach(b => { if (b.cycleCode === orig) b.cycleCode = nextCode; });
     if (state.activeCycleCode === orig) state.activeCycleCode = nextCode;
-    try { await upsertCycleCloud(c); } catch (err) { toast("Error en nube: " + err.message); }
+    try {
+      await upsertCycleCloud(c);
+      await purgeShiftsOutsideCycleRange(c);
+      const rebuilt = generateCycleShiftsLocal(c.code, c.mode);
+      if (rebuilt.length) await upsertShiftsCloud(rebuilt);
+    } catch (err) { toast("Error en nube: " + err.message); }
     saveLocalBackup();
     document.getElementById("editCycleModal").classList.remove("open");
     toast("Ciclo actualizado");
