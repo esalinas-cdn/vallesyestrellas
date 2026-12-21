@@ -890,16 +890,12 @@
           pending_empresa_id: sh.pendingBrandId || null
         });
       }
-      if (mode === "legacy_json") {
+      if (mode === "minimal") {
         return {
           id: sh.id,
           cycle_code: sh.cycleCode,
           date: sh.date,
-          shift: sh.shift,
-          brand_name: (brandById(sh.brandId) && brandById(sh.brandId).name) || sh.brandId,
-          draft_brand_name: sh.draftBrandId ? ((brandById(sh.draftBrandId) && brandById(sh.draftBrandId).name) || sh.draftBrandId) : null,
-          pending_brand_name: sh.pendingBrandId ? ((brandById(sh.pendingBrandId) && brandById(sh.pendingBrandId).name) || sh.pendingBrandId) : null,
-          updated_at: nowIso
+          shift: sh.shift
         };
       }
       return Object.assign(base, {
@@ -910,8 +906,8 @@
     });
 
     const modesToTry = turnosSchemaMode
-      ? [turnosSchemaMode, "brand_id", "empresa_id", "legacy_json"].filter((v, i, a) => a.indexOf(v) === i)
-      : ["brand_id", "empresa_id", "legacy_json"];
+      ? [turnosSchemaMode, "brand_id", "empresa_id", "minimal"].filter((v, i, a) => a.indexOf(v) === i)
+      : ["brand_id", "empresa_id", "minimal"];
 
     let lastErr = null;
     for (const mode of modesToTry) {
@@ -1394,152 +1390,6 @@
     autoSaveEnabled = !autoSaveEnabled;
     try { localStorage.setItem(AUTO_SAVE_KEY, autoSaveEnabled ? "1" : "0"); } catch (e) {}
   
-  function populateShiftBrandSelect(selectedId) {
-    const brands = getCycleBrands(state.activeCycleCode);
-    const sel = document.getElementById("editShiftBrandSelect");
-    sel.innerHTML = brands.map(b => `<option value="${b.id}">${b.name} (${b.rubro})</option>`).join("");
-    if (selectedId && brands.some(b => b.id === selectedId)) sel.value = selectedId;
-  }
-
-  function openEditShiftModal(shiftObj, defaultDate, defaultPeriod) {
-    const activeCycle = state.cycles.find(c => c.code === state.activeCycleCode);
-    populateShiftBrandSelect(shiftObj ? (shiftObj.draftBrandId || shiftObj.brandId) : "");
-    document.getElementById("editShiftModalTitle").textContent = shiftObj ? "Editar turno manual" : "Crear turno manual";
-    document.getElementById("editShiftId").value = shiftObj ? shiftObj.id : "";
-    document.getElementById("editShiftDate").value = shiftObj ? shiftObj.date : (defaultDate || (activeCycle && activeCycle.startDate) || toISO(new Date()));
-    document.getElementById("editShiftPeriod").value = shiftObj ? shiftObj.shift : (defaultPeriod || "AM");
-    document.getElementById("editShiftApplyMode").value = authRole === "admin" ? "direct" : "draft";
-    document.getElementById("btnDeleteShiftManual").style.display = shiftObj ? "inline-flex" : "none";
-    document.getElementById("editShiftModal").classList.add("open");
-  }
-
-  document.getElementById("btnToggleManualShiftEdit").addEventListener("click", () => {
-    manualShiftEditMode = !manualShiftEditMode;
-    selectedShiftId = null;
-    const btn = document.getElementById("btnToggleManualShiftEdit");
-    btn.setAttribute("aria-pressed", manualShiftEditMode ? "true" : "false");
-    btn.classList.toggle("btn-primary", manualShiftEditMode);
-    toast(manualShiftEditMode ? "Modo edición manual activo: clic en turno para editar" : "Modo intercambio rápido activo");
-    renderAll();
-  });
-
-  document.getElementById("btnOpenQuickAssignShift").addEventListener("click", () => {
-    openEditShiftModal(null);
-  });
-
-  document.getElementById("btnOpenAddCompanyFromShift").addEventListener("click", () => {
-    document.getElementById("quickCompanyModal").classList.add("open");
-  });
-
-  ["btnCloseEditShiftModal", "btnCancelEditShift"].forEach(id =>
-    document.getElementById(id).addEventListener("click", () => document.getElementById("editShiftModal").classList.remove("open"))
-  );
-  ["btnCloseQuickCompanyModal", "btnCancelQuickCompany"].forEach(id =>
-    document.getElementById(id).addEventListener("click", () => document.getElementById("quickCompanyModal").classList.remove("open"))
-  );
-
-  document.getElementById("quickCompanyForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    const code = state.activeCycleCode;
-    const isLeader = document.getElementById("quickCompanyLeader").value === "true";
-    const newBrand = {
-      id: "b_" + Date.now(),
-      cycleCode: code,
-      name: document.getElementById("quickCompanyName").value.trim(),
-      rubro: document.getElementById("quickCompanyRubro").value.trim(),
-      isLeader
-    };
-    if (!newBrand.name || !newBrand.rubro) return;
-
-    if (isLeader) {
-      for (const b of getCycleBrands(code)) {
-        b.isLeader = false;
-        try { await upsertBrandCloud(b); } catch (err) {}
-      }
-    }
-    try { await upsertBrandCloud(newBrand); } catch (err) { toast("Error en nube: " + err.message); }
-    state.brands.push(newBrand);
-    saveLocalBackup();
-
-    const assignMode = document.getElementById("quickCompanyAssignShift").value;
-    document.getElementById("quickCompanyModal").classList.remove("open");
-    e.target.reset();
-    renderAll();
-
-    if (assignMode === "next_empty_or_draft") {
-      const existingId = document.getElementById("editShiftId").value;
-      const existing = state.shifts.find(s => s.id === existingId);
-      openEditShiftModal(existing || null);
-      document.getElementById("editShiftBrandSelect").value = newBrand.id;
-    }
-    toast("Empresa agregada al ciclo");
-  });
-
-  document.getElementById("editShiftForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    const code = state.activeCycleCode;
-    const idInput = document.getElementById("editShiftId").value;
-    const dateVal = document.getElementById("editShiftDate").value;
-    const shiftVal = document.getElementById("editShiftPeriod").value;
-    const brandId = document.getElementById("editShiftBrandSelect").value;
-    const applyMode = document.getElementById("editShiftApplyMode").value;
-
-    if (applyMode === "direct" && authRole !== "admin") {
-      toast("Solo administrador puede asignar definitivamente; se guardará como pendiente");
-    }
-
-    let sh = state.shifts.find(x => x.id === idInput) ||
-             state.shifts.find(x => x.cycleCode === code && x.date === dateVal && x.shift === shiftVal);
-
-    if (!sh) {
-      sh = {
-        id: "sh_" + code + "_" + dateVal + "_" + shiftVal,
-        cycleCode: code,
-        date: dateVal,
-        shift: shiftVal,
-        brandId,
-        draftBrandId: null,
-        pendingBrandId: null
-      };
-      state.shifts.push(sh);
-    } else {
-      sh.date = dateVal;
-      sh.shift = shiftVal;
-    }
-
-    if (applyMode === "direct" && authRole === "admin") {
-      sh.brandId = brandId;
-      sh.draftBrandId = null;
-      sh.pendingBrandId = null;
-    } else if (applyMode === "pending") {
-      sh.pendingBrandId = brandId;
-      sh.draftBrandId = null;
-    } else {
-      sh.draftBrandId = brandId;
-    }
-
-    saveLocalBackup();
-    try { await upsertShiftsCloud([sh]); } catch (err) { toast("Error al guardar turno: " + err.message); }
-    document.getElementById("editShiftModal").classList.remove("open");
-    toast("Turno actualizado manualmente");
-    renderAll();
-  });
-
-  document.getElementById("btnDeleteShiftManual").addEventListener("click", async () => {
-    const id = document.getElementById("editShiftId").value;
-    if (!id) return;
-    if (authClient && authUser) {
-      const { error } = await authClient.from("turnos_mensuales").delete().eq("id", id);
-      if (error) { toast("No se pudo eliminar en nube: " + error.message); return; }
-    }
-    state.shifts = state.shifts.filter(x => x.id !== id);
-    saveLocalBackup();
-    document.getElementById("editShiftModal").classList.remove("open");
-    toast("Turno eliminado");
-    renderAll();
-  });
-
-  configureAutoSaveLoop();
     toast(autoSaveEnabled ? "Guardado automático activado (cada 30s)" : "Guardado automático desactivado");
     if (autoSaveEnabled && authClient && authUser) {
       await syncFromSupabase(state.activeCycleCode);
@@ -1719,8 +1569,14 @@
     if (!c) return;
     const built = generateCycleShiftsLocal(c.code, document.getElementById("shiftModeSelect").value);
     saveLocalBackup();
-    try { await upsertCycleCloud(c); await upsertShiftsCloud(built); toast("Turnos sincronizados en nube"); }
-    catch (err) { toast("Error al sincronizar turnos: " + err.message); }
+    try {
+      await upsertCycleCloud(c);
+      await upsertShiftsCloud(built);
+      toast("Turnos sincronizados en nube");
+    } catch (err) {
+      console.warn("Turnos cloud sync warning:", err);
+      toast("Turnos generados local (revisa columnas de turnos_mensuales en Supabase)");
+    }
     renderAll();
   });
 
@@ -1900,7 +1756,153 @@
   document.getElementById("btnEnableAutoSaveAndLogout").addEventListener("click", async () => {
     autoSaveEnabled = true;
     try { localStorage.setItem(AUTO_SAVE_KEY, "1"); } catch (e) {}
-    configureAutoSaveLoop();
+    function populateShiftBrandSelect(selectedId) {
+    const brands = getCycleBrands(state.activeCycleCode);
+    const sel = document.getElementById("editShiftBrandSelect");
+    if (!sel) return;
+    sel.innerHTML = brands.map(b => `<option value="${b.id}">${b.name} (${b.rubro})</option>`).join("");
+    if (selectedId && brands.some(b => b.id === selectedId)) sel.value = selectedId;
+  }
+
+  function openEditShiftModal(shiftObj, defaultDate, defaultPeriod) {
+    const activeCycle = state.cycles.find(c => c.code === state.activeCycleCode);
+    populateShiftBrandSelect(shiftObj ? (shiftObj.draftBrandId || shiftObj.brandId) : "");
+    document.getElementById("editShiftModalTitle").textContent = shiftObj ? "Editar turno manual" : "Crear turno manual";
+    document.getElementById("editShiftId").value = shiftObj ? shiftObj.id : "";
+    document.getElementById("editShiftDate").value = shiftObj ? shiftObj.date : (defaultDate || (activeCycle && activeCycle.startDate) || toISO(new Date()));
+    document.getElementById("editShiftPeriod").value = shiftObj ? shiftObj.shift : (defaultPeriod || "AM");
+    document.getElementById("editShiftApplyMode").value = authRole === "admin" ? "direct" : "draft";
+    document.getElementById("btnDeleteShiftManual").style.display = shiftObj ? "inline-flex" : "none";
+    document.getElementById("editShiftModal").classList.add("open");
+  }
+
+  document.getElementById("btnToggleManualShiftEdit").addEventListener("click", () => {
+    manualShiftEditMode = !manualShiftEditMode;
+    selectedShiftId = null;
+    const btn = document.getElementById("btnToggleManualShiftEdit");
+    btn.setAttribute("aria-pressed", manualShiftEditMode ? "true" : "false");
+    btn.classList.toggle("btn-primary", manualShiftEditMode);
+    toast(manualShiftEditMode ? "Modo edición manual activo: clic en turno para editar" : "Modo intercambio rápido activo");
+    renderAll();
+  });
+
+  document.getElementById("btnOpenQuickAssignShift").addEventListener("click", () => {
+    openEditShiftModal(null);
+  });
+
+  document.getElementById("btnOpenAddCompanyFromShift").addEventListener("click", () => {
+    document.getElementById("quickCompanyModal").classList.add("open");
+  });
+
+  ["btnCloseEditShiftModal", "btnCancelEditShift"].forEach(id =>
+    document.getElementById(id).addEventListener("click", () => document.getElementById("editShiftModal").classList.remove("open"))
+  );
+  ["btnCloseQuickCompanyModal", "btnCancelQuickCompany"].forEach(id =>
+    document.getElementById(id).addEventListener("click", () => document.getElementById("quickCompanyModal").classList.remove("open"))
+  );
+
+  document.getElementById("quickCompanyForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = state.activeCycleCode;
+    const isLeader = document.getElementById("quickCompanyLeader").value === "true";
+    const newBrand = {
+      id: "b_" + Date.now(),
+      cycleCode: code,
+      name: document.getElementById("quickCompanyName").value.trim(),
+      rubro: document.getElementById("quickCompanyRubro").value.trim(),
+      isLeader
+    };
+    if (!newBrand.name || !newBrand.rubro) return;
+
+    if (isLeader) {
+      for (const b of getCycleBrands(code)) {
+        b.isLeader = false;
+        try { await upsertBrandCloud(b); } catch (err) {}
+      }
+    }
+    try { await upsertBrandCloud(newBrand); } catch (err) { toast("Error en nube: " + err.message); }
+    state.brands.push(newBrand);
+    saveLocalBackup();
+
+    const assignMode = document.getElementById("quickCompanyAssignShift").value;
+    document.getElementById("quickCompanyModal").classList.remove("open");
+    e.target.reset();
+    renderAll();
+
+    if (assignMode === "next_empty_or_draft") {
+      const existingId = document.getElementById("editShiftId").value;
+      const existing = state.shifts.find(s => s.id === existingId);
+      openEditShiftModal(existing || null);
+      document.getElementById("editShiftBrandSelect").value = newBrand.id;
+    }
+    toast("Empresa agregada al ciclo");
+  });
+
+  document.getElementById("editShiftForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = state.activeCycleCode;
+    const idInput = document.getElementById("editShiftId").value;
+    const dateVal = document.getElementById("editShiftDate").value;
+    const shiftVal = document.getElementById("editShiftPeriod").value;
+    const brandId = document.getElementById("editShiftBrandSelect").value;
+    const applyMode = document.getElementById("editShiftApplyMode").value;
+
+    if (applyMode === "direct" && authRole !== "admin") {
+      toast("Solo administrador puede asignar definitivamente; se guardará como pendiente");
+    }
+
+    let sh = state.shifts.find(x => x.id === idInput) ||
+             state.shifts.find(x => x.cycleCode === code && x.date === dateVal && x.shift === shiftVal);
+
+    if (!sh) {
+      sh = {
+        id: "sh_" + code + "_" + dateVal + "_" + shiftVal,
+        cycleCode: code,
+        date: dateVal,
+        shift: shiftVal,
+        brandId,
+        draftBrandId: null,
+        pendingBrandId: null
+      };
+      state.shifts.push(sh);
+    } else {
+      sh.date = dateVal;
+      sh.shift = shiftVal;
+    }
+
+    if (applyMode === "direct" && authRole === "admin") {
+      sh.brandId = brandId;
+      sh.draftBrandId = null;
+      sh.pendingBrandId = null;
+    } else if (applyMode === "pending") {
+      sh.pendingBrandId = brandId;
+      sh.draftBrandId = null;
+    } else {
+      sh.draftBrandId = brandId;
+    }
+
+    saveLocalBackup();
+    try { await upsertShiftsCloud([sh]); } catch (err) { toast("Error al guardar turno: " + err.message); }
+    document.getElementById("editShiftModal").classList.remove("open");
+    toast("Turno actualizado manualmente");
+    renderAll();
+  });
+
+  document.getElementById("btnDeleteShiftManual").addEventListener("click", async () => {
+    const id = document.getElementById("editShiftId").value;
+    if (!id) return;
+    if (authClient && authUser) {
+      const { error } = await authClient.from("turnos_mensuales").delete().eq("id", id);
+      if (error) { toast("No se pudo eliminar en nube: " + error.message); return; }
+    }
+    state.shifts = state.shifts.filter(x => x.id !== id);
+    saveLocalBackup();
+    document.getElementById("editShiftModal").classList.remove("open");
+    toast("Turno eliminado");
+    renderAll();
+  });
+
+  configureAutoSaveLoop();
     saveLocalBackup();
     await syncFromSupabase(state.activeCycleCode);
     await executeSignOut();
