@@ -996,8 +996,7 @@
     if (!user) return "guest";
     const r = String((user.user_metadata && user.user_metadata.role) || "lector").toLowerCase();
     if (r === "admin") return "admin";
-    if (r === "lider" || r === "leader") return "lider";
-    if (r === "group") return "lector";
+    if (r === "lider" || r === "leader" || r === "group") return "lider";
     return "lector";
   }
 
