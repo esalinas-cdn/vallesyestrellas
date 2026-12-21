@@ -431,7 +431,6 @@
         </div>
       </div>
 
-      <!-- Estadísticas dinámicas del ciclo/grupo seleccionado -->
       <div class="card mt-4" id="adminCycleStatsCard">
         <div class="card-header">
           <div>
@@ -467,7 +466,6 @@
   </footer>
 </div>
 
-<!-- Modal para editar emprendedor -->
 <div id="editBrandModal" class="modal-backdrop" role="dialog" aria-modal="true">
   <div class="modal-box">
     <div class="flex-between">
@@ -487,7 +485,6 @@
   </div>
 </div>
 
-<!-- Modal de sincronización antes de cerrar sesión -->
 <div id="logoutSyncModal" class="modal-backdrop" role="dialog" aria-modal="true">
   <div class="modal-box">
     <div class="flex-between">
@@ -505,7 +502,6 @@
   </div>
 </div>
 
-<!-- Modal para editar ciclo/grupo -->
 <div id="editCycleModal" class="modal-backdrop" role="dialog" aria-modal="true">
   <div class="modal-box">
     <div class="flex-between">
@@ -678,7 +674,7 @@
       const code = state.activeCycleCode;
       const [empRes, salesRes, shiftsRes] = await Promise.all([
         authClient.from("emprendedores").select("*").eq("cycle_code", code),
-        authClient.from("ventas_diarias").select("*").eq("cycle_code", code).order("date", { ascending: false }),
+        authClient.from("ventas_diarias").select("*").eq("cycle_code", code),
         authClient.from("turnos_mensuales").select("*").eq("cycle_code", code).order("date", { ascending: true })
       ]);
       if (empRes.error) throw empRes.error;
@@ -697,16 +693,21 @@
       }
 
       if (Array.isArray(salesRes.data)) {
-        const mappedSales = salesRes.data.map(r => ({
-          id: r.id,
-          cycleCode: r.cycle_code,
-          date: r.date || r.fecha,
-          shift: r.shift,
-          brandId: r.brand_id,
-          amount: Number(r.amount ?? r.monto ?? 0),
-          tickets: Number(r.tickets || 1),
-          note: r.note || r.producto || ""
-        }));
+        const cycleBrands = getCycleBrands(code);
+        const mappedSales = salesRes.data.map(r => {
+          const rawBrand = r.brand_id || r.marca || "";
+          const matchedBrand = cycleBrands.find(b => b.id === rawBrand || b.name === rawBrand);
+          return {
+            id: String(r.id),
+            cycleCode: r.cycle_code || code,
+            date: r.date || r.fecha || "",
+            shift: r.shift || "AM",
+            brandId: matchedBrand ? matchedBrand.id : rawBrand,
+            amount: Number(r.amount ?? r.monto ?? 0),
+            tickets: Number(r.tickets || 1),
+            note: r.note || r.producto || ""
+          };
+        }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
         state.sales = state.sales.filter(s => s.cycleCode !== code).concat(mappedSales);
       }
 
