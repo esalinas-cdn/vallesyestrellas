@@ -896,14 +896,18 @@
           const rawBrand = r.brand_id || r.empresa_id || r.brand_name || "";
           const rawDraft = r.draft_brand_id || r.draft_empresa_id || r.draft_brand_name || null;
           const rawPending = r.pending_brand_id || r.pending_empresa_id || r.pending_brand_name || null;
+          const localPrev = state.shifts.find(x => x.cycleCode === code && x.date === dateVal && x.shift === shiftVal);
+          const resolvedBrand = rawBrand ? resolveBrandId(code, rawBrand) : (localPrev ? localPrev.brandId : "");
+          const resolvedDraft = rawDraft ? resolveBrandId(code, rawDraft) : (turnosSchemaMode === "minimal" && localPrev ? localPrev.draftBrandId : null);
+          const resolvedPending = rawPending ? resolveBrandId(code, rawPending) : (turnosSchemaMode === "minimal" && localPrev ? localPrev.pendingBrandId : null);
           return {
             id: String(r.id || ("sh_" + code + "_" + dateVal + "_" + shiftVal)),
             cycleCode: code,
             date: dateVal,
             shift: shiftVal,
-            brandId: resolveBrandId(code, rawBrand),
-            draftBrandId: rawDraft ? resolveBrandId(code, rawDraft) : null,
-            pendingBrandId: rawPending ? resolveBrandId(code, rawPending) : null
+            brandId: resolvedBrand,
+            draftBrandId: resolvedDraft,
+            pendingBrandId: resolvedPending
           };
         });
       } else if (legacyRows.length) {
@@ -988,6 +992,16 @@
           pending_empresa_id: sh.pendingBrandId || null
         });
       }
+      if (mode === "brand_name") {
+        const b = brandById(sh.brandId);
+        const d = sh.draftBrandId ? brandById(sh.draftBrandId) : null;
+        const p = sh.pendingBrandId ? brandById(sh.pendingBrandId) : null;
+        return Object.assign(base, {
+          brand_name: (b && b.name) || null,
+          draft_brand_name: (d && d.name) || null,
+          pending_brand_name: (p && p.name) || null
+        });
+      }
       if (mode === "minimal") {
         return { id: sh.id, cycle_code: sh.cycleCode, date: sh.date, shift: sh.shift };
       }
@@ -999,8 +1013,8 @@
     });
 
     const modesToTry = turnosSchemaMode
-      ? [turnosSchemaMode, "brand_id", "empresa_id", "minimal"].filter((v, i, a) => a.indexOf(v) === i)
-      : ["brand_id", "empresa_id", "minimal"];
+      ? [turnosSchemaMode, "brand_id", "empresa_id", "brand_name", "minimal"].filter((v, i, a) => a.indexOf(v) === i)
+      : ["brand_id", "empresa_id", "brand_name", "minimal"];
 
     let lastErr = null;
     for (const mode of modesToTry) {
@@ -1008,6 +1022,10 @@
         .from("turnos_mensuales")
         .upsert(buildPayload(mode), { onConflict: "cycle_code,date,shift" });
       if (!error) {
+        if (mode === "minimal") {
+          console.warn("turnos_mensuales fallback minimal: columnas de asignación no encontradas.");
+          toast("Aviso: guarda turnos en caché local (falta columna brand_id/empresa_id en turnos_mensuales)");
+        }
         turnosSchemaMode = mode;
         return;
       }
@@ -1123,7 +1141,7 @@
           sh.draftBrandId = pickedId;
         }
         saveLocalBackup();
-        try { await upsertShiftsCloud([sh]); } catch (err) {}
+        try { await upsertShiftsCloud([sh]); } catch (err) { toast("Aviso nube: " + (err.message || err)); }
         closeShiftPickerDropdown();
         toast(isAdmin() ? "Empresa asignada al turno" : "Cambio guardado en borrador");
         renderAll();
