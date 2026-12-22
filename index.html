@@ -349,15 +349,16 @@
       <div class="card" id="shiftsControlsCard">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Generación y Distribución de Turnos</h2>
-            <p class="card-desc">Configura mes, modalidad, feriados irrenunciables y reasigna turnos.</p>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-sm" id="btnToggleManualShiftEdit" type="button" aria-pressed="false">Edición manual</button>
-            <button class="btn btn-sm" id="btnOpenQuickAssignShift" type="button">+ Turno manual</button>
-            <button class="btn btn-sm btn-primary" id="btnSendShiftsToAdmin" type="button">Validar cambios con administrador</button>
+            <h2 class="card-title">Calendario y Feriados del Ciclo</h2>
+            <p class="card-desc">Selecciona el mes o agrega feriados. Haz clic en AM o PM de cualquier día para asignar la empresa.</p>
           </div>
         </div>
+        <div class="form-grid">
+          <div class="field"><label for="shiftMonthFilter">Mes a visualizar</label><select id="shiftMonthFilter"></select></div>
+          <div class="field"><label for="holidayDateInput">Feriado irrenunciable</label><div style="display:flex;gap:6px;"><input type="date" id="holidayDateInput" /><button type="button" class="btn btn-sm" id="btnAddHoliday">+ Agregar</button></div></div>
+        </div>
+        <div class="mt-3"><div class="small"><strong>Feriados registrados:</strong></div><div id="holidaysList" class="chip-list"></div></div>
+      </div>
         <div class="form-grid">
           <div class="field"><label for="shiftMonthFilter">Mes a visualizar</label><select id="shiftMonthFilter"></select></div>
           <div class="field"><label for="shiftModeSelect">Modo de distribución</label><select id="shiftModeSelect"><option value="half_day">Media jornada (AM/PM equitativo)</option><option value="daily">Distribución diaria</option></select></div>
@@ -1283,22 +1284,25 @@
       btn.addEventListener("click", async (e) => {
         e.stopPropagation();
         const pickedId = btn.dataset.pickBrand;
-        if (isAdmin()) {
-          sh.brandId = pickedId;
-          sh.draftBrandId = null;
-          sh.pendingBrandId = null;
-        } else {
-          sh.draftBrandId = pickedId;
-        }
+        sh.brandId = pickedId;
+        sh.draftBrandId = null;
+        sh.pendingBrandId = null;
         sh.manualEditedAt = new Date().toISOString();
         sh.cloudSynced = false;
         saveLocalBackup();
         let syncedOk = false;
-        try { await upsertShiftsCloud([sh]); syncedOk = true; } catch (err) { toast("Aviso nube (guardado local): " + (err.message || err)); }
+        try {
+          await upsertShiftsCloud([sh]);
+          syncedOk = true;
+        } catch (err) {
+          console.error("Shift pick sync error:", err);
+          toast("Aviso nube (guardado local): " + (err.message || err));
+        }
         closeShiftPickerDropdown();
-        toast(syncedOk ? (isAdmin() ? "Empresa asignada y sincronizada" : "Cambio guardado en borrador y nube") : "Cambio guardado localmente");
+        toast(syncedOk ? "Turno asignado y sincronizado" : "Turno guardado localmente");
         renderAll();
       });
+    });
     });
   }
 
@@ -2094,34 +2098,9 @@ Rubro con menos ventas: ${lowRubro}`;
     renderAll();
   });
 
-  document.getElementById("btnGenerateShifts").addEventListener("click", async () => {
-    if (!canWriteOperational()) { toast("Tu rol es solo lectura"); return; }
-    const c = state.cycles.find(x => x.code === state.activeCycleCode);
-    if (!c) return;
-    const built = generateCycleShiftsLocal(c.code, document.getElementById("shiftModeSelect").value);
-    saveLocalBackup();
-    try {
-      await upsertCycleCloud(c);
-      await purgeShiftsOutsideCycleRange(c);
-      await upsertShiftsCloud(built);
-      toast("Turnos sincronizados en nube");
-    } catch (err) {
-      console.warn("Turnos cloud sync warning:", err);
-      toast("Turnos generados local (revisa columnas/RLS de turnos_mensuales)");
-    }
-    renderAll();
-  });
+  
 
-  document.getElementById("btnSendShiftsToAdmin").addEventListener("click", async () => {
-    if (!canWriteOperational()) return;
-    const changed = [];
-    state.shifts.forEach(sh => {
-      if (sh.cycleCode === state.activeCycleCode && sh.draftBrandId && sh.draftBrandId !== sh.brandId) {
-        sh.pendingBrandId = sh.draftBrandId;
-        changed.push(sh);
-      }
-      sh.draftBrandId = null;
-    });
+  
     saveLocalBackup();
     let sendOk = true;
     try { await upsertShiftsCloud(changed); } catch (e) { sendOk = false; toast("Aviso nube: " + (e.message || e)); }
@@ -2236,20 +2215,9 @@ Rubro con menos ventas: ${lowRubro}`;
   document.getElementById("btnCloseEditCycleModal").addEventListener("click", () => document.getElementById("editCycleModal").classList.remove("open"));
   document.getElementById("btnCancelEditCycle").addEventListener("click", () => document.getElementById("editCycleModal").classList.remove("open"));
 
-  document.getElementById("btnToggleManualShiftEdit").addEventListener("click", () => {
-    if (!canWriteOperational()) return;
-    manualShiftEditMode = !manualShiftEditMode;
-    const btn = document.getElementById("btnToggleManualShiftEdit");
-    btn.setAttribute("aria-pressed", manualShiftEditMode ? "true" : "false");
-    btn.classList.toggle("btn-primary", manualShiftEditMode);
-    toast(manualShiftEditMode ? "Modo edición manual activo: clic en turno para editar" : "Modo intercambio rápido activo");
-  });
+  
 
-  document.getElementById("btnOpenQuickAssignShift").addEventListener("click", () => openEditShiftModal(null));
-  document.getElementById("btnOpenAddCompanyFromShift").addEventListener("click", () => {
-    if (!isAdmin()) { toast("Solo administrador puede agregar empresas"); return; }
-    document.getElementById("quickCompanyModal").classList.add("open");
-  });
+  
 
   ["btnCloseEditShiftModal", "btnCancelEditShift"].forEach(id =>
     document.getElementById(id).addEventListener("click", () => document.getElementById("editShiftModal").classList.remove("open"))
