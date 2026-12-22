@@ -636,6 +636,63 @@
   </div>
 </div>
 
+
+<div id="editSaleModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="flex-between">
+      <h3 class="card-title">Editar Venta</h3>
+      <button type="button" class="btn btn-sm" id="btnCloseEditSaleModal">✕</button>
+    </div>
+    <form id="editSaleForm" class="mt-3" style="display:flex;flex-direction:column;gap:12px;">
+      <input type="hidden" id="editSaleId" />
+      <div class="form-grid">
+        <div class="field"><label for="editSaleDate">Fecha</label><input type="date" id="editSaleDate" required /></div>
+        <div class="field"><label for="editSaleShift">Jornada</label><select id="editSaleShift"><option value="AM">AM</option><option value="PM">PM</option></select></div>
+      </div>
+      <div class="field"><label for="editSaleBrand">Emprendedor</label><select id="editSaleBrand" required></select></div>
+      <div class="form-grid">
+        <div class="field"><label for="editSaleAmount">Monto ($)</label><input type="number" id="editSaleAmount" min="1" required /></div>
+        <div class="field"><label for="editSaleTickets">Tickets / Ítems</label><input type="number" id="editSaleTickets" min="1" required /></div>
+      </div>
+      <div class="field"><label for="editSaleNote">Observación</label><input type="text" id="editSaleNote" placeholder="Ej: Cierre caja" /></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+        <button type="button" class="btn" id="btnCancelEditSale">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Revisar cambio</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="confirmSaleChangeModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="flex-between">
+      <h3 class="card-title">Confirmar cambio de venta</h3>
+      <button type="button" class="btn btn-sm" id="btnCloseConfirmSaleChangeModal">✕</button>
+    </div>
+    <p class="card-desc mt-3">Revisa los valores antes de aplicar el cambio en todos los registros, historial y resúmenes:</p>
+    <div id="saleChangeDiffBox" class="whatsapp-preview mt-3"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;">
+      <button type="button" class="btn" id="btnUndoSaleChange">Deshacer</button>
+      <button type="button" class="btn btn-success" id="btnSaveSaleChange">Guardar cambio</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirmDeleteSaleModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="flex-between">
+      <h3 class="card-title">Confirmar eliminación de venta</h3>
+      <button type="button" class="btn btn-sm" id="btnCloseConfirmDeleteSaleModal">✕</button>
+    </div>
+    <p class="card-desc mt-3">Esta acción eliminará el registro en todos los perfiles y resúmenes.</p>
+    <div id="saleDeleteSummaryBox" class="whatsapp-preview mt-3"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;">
+      <button type="button" class="btn" id="btnCancelDeleteSale">Cancelar eliminación</button>
+      <button type="button" class="btn btn-danger-soft" id="btnConfirmDeleteSalePermanent">Eliminar de manera permanente</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -1222,27 +1279,27 @@
 
     document.getElementById("salesTableBody").innerHTML = filteredPosSales.map(s => {
       const b = brandById(s.brandId);
-      const delBtn = canDeleteSales()
-        ? `<button type="button" class="btn btn-sm btn-danger-soft" data-del-sale="${s.id}">Eliminar</button>`
+      const actionsHtml = canWriteOperational()
+        ? `<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" data-edit-sale="${s.id}">Editar</button><button type="button" class="btn btn-sm btn-danger-soft" data-del-sale="${s.id}">Eliminar</button></div>`
         : `<span class="muted" style="font-size:11.5px;">Solo lectura</span>`;
-      return `<tr><td>${s.date}</td><td>${s.shift}</td><td>${b.name}</td><td><span class="badge badge-rubro">${b.rubro}</span></td><td class="muted">${s.note || ""}</td><td class="num">${s.tickets || 1}</td><td class="num"><strong>${money(s.amount)}</strong></td><td>${delBtn}</td></tr>`;
+      return `<tr><td>${s.date}</td><td>${s.shift}</td><td>${b.name}</td><td><span class="badge badge-rubro">${b.rubro}</span></td><td class="muted">${s.note || ""}</td><td class="num">${s.tickets || 1}</td><td class="num"><strong>${money(s.amount)}</strong></td><td>${actionsHtml}</td></tr>`;
     }).join("") || `<tr><td colspan="8" class="muted">Sin ventas en este ciclo.</td></tr>`;
 
+    document.querySelectorAll("[data-edit-sale]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!canWriteOperational()) { toast("Tu rol es solo lectura"); return; }
+        const sale = state.sales.find(x => String(x.id) === String(btn.dataset.editSale));
+        if (!sale) return;
+        openEditSaleModal(sale);
+      });
+    });
+
     document.querySelectorAll("[data-del-sale]").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        if (!canDeleteSales()) { toast("Solo administrador puede eliminar ventas"); return; }
-        const id = btn.dataset.delSale;
-        if (authClient && authUser) {
-          const { error } = await authClient.from("ventas_diarias").delete().eq("id", id);
-          if (error) {
-            toast("Eliminación bloqueada por RLS: " + error.message);
-            return;
-          }
-        }
-        state.sales = state.sales.filter(x => x.id !== id);
-        saveLocalBackup();
-        toast("Venta eliminada");
-        renderAll();
+      btn.addEventListener("click", () => {
+        if (!canWriteOperational()) { toast("Tu rol es solo lectura"); return; }
+        const sale = state.sales.find(x => String(x.id) === String(btn.dataset.delSale));
+        if (!sale) return;
+        openConfirmDeleteSaleModal(sale);
       });
     });
 
@@ -1655,11 +1712,24 @@ AM: ${money(anAm)} (${amPct}%) · PM: ${money(anPm)} (${pmPct}%)`;
     document.getElementById(id).addEventListener("change", renderAdminExecutiveStats);
   });
 
+  function escapeHtml(s) {
+    return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
   function buildExecutiveReportHTML(st, cycleObj) {
     const rowsHtml = st.breakdown.map(r =>
-      `<tr><td>${r.brand.name}</td><td>${r.brand.rubro}</td><td style="text-align:right;">${r.shiftsCount}</td><td style="text-align:right;">${r.salesCount}</td><td style="text-align:right;">${r.tickets}</td><td style="text-align:right;"><strong>${money(r.total)}</strong></td></tr>`
+      `<tr><td>${escapeHtml(r.brand.name)}</td><td>${escapeHtml(r.brand.rubro)}</td><td style="text-align:right;">${r.shiftsCount}</td><td style="text-align:right;">${r.salesCount}</td><td style="text-align:right;">${r.tickets}</td><td style="text-align:right;"><strong>${money(r.total)}</strong></td></tr>`
     ).join("");
-    return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Reporte Ejecutivo ${st.code}</title><style>
+
+    const sortedSales = (st.sales || []).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    const salesRowsHtml = sortedSales.length
+      ? sortedSales.map(s => {
+          const b = brandById(s.brandId);
+          return `<tr><td>${escapeHtml(s.date)}</td><td>${escapeHtml(s.shift)}</td><td>${escapeHtml(b.name)}</td><td>${escapeHtml(b.rubro)}</td><td>${escapeHtml(s.note || "")}</td><td style="text-align:right;">${Number(s.tickets || 1)}</td><td style="text-align:right;"><strong>${money(s.amount)}</strong></td></tr>`;
+        }).join("")
+      : `<tr><td colspan="7" style="color:#64748b;">Sin ventas registradas en el filtro seleccionado.</td></tr>`;
+
+    return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Reporte Ejecutivo ${escapeHtml(st.code)}</title><style>
       body{font-family:Inter,Arial,sans-serif;margin:28px;color:#0f172a;background:#fff;}
       .banner{background:linear-gradient(135deg,#0f766e,#115e59);color:#fff;padding:22px 26px;border-radius:14px;}
       .banner h1{margin:0;font-size:22px;} .banner p{margin:6px 0 0;opacity:.9;font-size:13px;}
@@ -1667,20 +1737,24 @@ AM: ${money(anAm)} (${amPct}%) · PM: ${money(anPm)} (${pmPct}%)`;
       .kpi{border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#f8fafc;}
       .kpi small{color:#64748b;font-weight:700;text-transform:uppercase;font-size:10px;}
       .kpi strong{display:block;font-size:18px;margin-top:4px;}
-      table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12.5px;}
-      th{background:#0f172a;color:#fff;padding:9px 10px;text-align:left;}
-      td{padding:8px 10px;border-bottom:1px solid #e2e8f0;}
-      .foot{margin-top:20px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:10px;}
+      h2{margin:24px 0 8px;font-size:16px;color:#0f172a;}
+      table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;}
+      th{background:#0f172a;color:#fff;padding:8px 10px;text-align:left;}
+      td{padding:7px 10px;border-bottom:1px solid #e2e8f0;}
+      .foot{margin-top:24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:10px;}
     </style></head><body>
-      <div class="banner"><h1>Reporte Ejecutivo · ${st.code}</h1><p>Valles y Estrellas · Periodo: ${cycleObj ? cycleObj.startDate + " – " + cycleObj.endDate : ""} · Filtro Jornada: ${st.shiftFilter || "AM/PM"}</p></div>
+      <div class="banner"><h1>Reporte Ejecutivo · ${escapeHtml(st.code)}</h1><p>Valles y Estrellas · Periodo: ${cycleObj ? escapeHtml(cycleObj.startDate) + " – " + escapeHtml(cycleObj.endDate) : ""} · Filtro Jornada: ${escapeHtml(st.shiftFilter || "AM/PM")}</p></div>
       <div class="kpis">
         <div class="kpi"><small>Ventas Filtradas</small><strong>${money(st.totalSales)}</strong></div>
         <div class="kpi"><small>Tickets</small><strong>${st.totalTickets}</strong></div>
         <div class="kpi"><small>Ticket Promedio</small><strong>${money(st.avgTicket)}</strong></div>
         <div class="kpi"><small>Cobertura Turnos</small><strong>${st.covPct}%</strong></div>
       </div>
+      <h2>Resumen por Empresa / Emprendedor</h2>
       <table><thead><tr><th>Emprendedor</th><th>Rubro</th><th style="text-align:right;">Turnos</th><th style="text-align:right;">Ventas</th><th style="text-align:right;">Tickets</th><th style="text-align:right;">Total</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-      <div class="foot">Sistema Piloto · CDN La Serena · Generado el ${new Date().toLocaleString("es-CL")}</div>
+      <h2>Historial de Ventas Registradas (${sortedSales.length})</h2>
+      <table><thead><tr><th>Fecha</th><th>Jornada</th><th>Emprendedor</th><th>Rubro</th><th>Observación</th><th style="text-align:right;">Tickets</th><th style="text-align:right;">Monto</th></tr></thead><tbody>${salesRowsHtml}</tbody></table>
+      <div class="foot">Sistema Piloto · CDN La Serena · Generado el ${escapeHtml(new Date().toLocaleString("es-CL"))}</div>
     </body></html>`;
   }
 
@@ -1692,8 +1766,16 @@ AM: ${money(anAm)} (${amPct}%) · PM: ${money(anPm)} (${pmPct}%)`;
       ["Ciclo / Grupo", st.code, "Periodo", cycleObj ? `${cycleObj.startDate} - ${cycleObj.endDate}` : ""],
       ["Total Ventas", st.totalSales, "Tickets", st.totalTickets, "Ticket Promedio", st.avgTicket, "Cobertura Turnos %", st.covPct],
       [],
+      ["RESUMEN POR EMPRENDEDOR"],
       ["Emprendedor", "Rubro", "Turnos", "Ventas", "Tickets", "Total CLP"],
-      ...st.breakdown.map(r => [r.brand.name, r.brand.rubro, r.shiftsCount, r.salesCount, r.tickets, r.total])
+      ...st.breakdown.map(r => [r.brand.name, r.brand.rubro, r.shiftsCount, r.salesCount, r.tickets, r.total]),
+      [],
+      ["HISTORIAL DE VENTAS REGISTRADAS"],
+      ["ID", "Fecha", "Jornada", "Emprendedor", "Rubro", "Observación", "Tickets", "Monto CLP"],
+      ...(st.sales || []).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).map(s => {
+        const b = brandById(s.brandId);
+        return [s.id, s.date, s.shift, b.name, b.rubro, s.note || "", s.tickets || 1, s.amount || 0];
+      })
     ];
     const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
@@ -2050,6 +2132,150 @@ AM: ${money(anAm)} (${amPct}%) · PM: ${money(anPm)} (${pmPct}%)`;
     saveLocalBackup();
     document.getElementById("editShiftModal").classList.remove("open");
     toast("Turno eliminado");
+    renderAll();
+  });
+
+
+  let pendingSaleEditDraft = null;
+  let pendingSaleDeleteId = null;
+
+  function openEditSaleModal(sale) {
+    const brands = getCycleBrands(sale.cycleCode || state.activeCycleCode);
+    const sel = document.getElementById("editSaleBrand");
+    sel.innerHTML = brands.map(b => `<option value="${b.id}">${b.name} (${b.rubro})</option>`).join("");
+    if (brands.some(b => b.id === sale.brandId)) sel.value = sale.brandId;
+    document.getElementById("editSaleId").value = sale.id;
+    document.getElementById("editSaleDate").value = sale.date || toISO(new Date());
+    document.getElementById("editSaleShift").value = sale.shift || "AM";
+    document.getElementById("editSaleAmount").value = Number(sale.amount || 0);
+    document.getElementById("editSaleTickets").value = Number(sale.tickets || 1);
+    document.getElementById("editSaleNote").value = sale.note || "";
+    document.getElementById("editSaleModal").classList.add("open");
+  }
+
+  function openConfirmDeleteSaleModal(sale) {
+    pendingSaleDeleteId = String(sale.id);
+    const b = brandById(sale.brandId);
+    document.getElementById("saleDeleteSummaryBox").textContent =
+      `Fecha: ${sale.date} · Jornada: ${sale.shift}\nEmprendedor: ${b.name}\nMonto: ${money(sale.amount)} · Tickets: ${sale.tickets || 1}\nNota: ${sale.note || "—"}`;
+    document.getElementById("confirmDeleteSaleModal").classList.add("open");
+  }
+
+  ["btnCloseEditSaleModal", "btnCancelEditSale"].forEach(id =>
+    document.getElementById(id).addEventListener("click", () => document.getElementById("editSaleModal").classList.remove("open"))
+  );
+
+  document.getElementById("editSaleForm").addEventListener("submit", e => {
+    e.preventDefault();
+    if (!canWriteOperational()) { toast("Tu rol es solo lectura"); return; }
+    const id = document.getElementById("editSaleId").value;
+    const orig = state.sales.find(x => String(x.id) === String(id));
+    if (!orig) return;
+
+    const nextDate = document.getElementById("editSaleDate").value;
+    const nextShift = document.getElementById("editSaleShift").value;
+    const nextBrandId = document.getElementById("editSaleBrand").value;
+    const nextAmount = Number(document.getElementById("editSaleAmount").value) || 0;
+    const nextTickets = Number(document.getElementById("editSaleTickets").value) || 1;
+    const nextNote = document.getElementById("editSaleNote").value.trim();
+
+    pendingSaleEditDraft = {
+      id: String(orig.id),
+      cycleCode: orig.cycleCode || state.activeCycleCode,
+      before: { date: orig.date, shift: orig.shift, brandId: orig.brandId, amount: Number(orig.amount || 0), tickets: Number(orig.tickets || 1), note: orig.note || "" },
+      after: { date: nextDate, shift: nextShift, brandId: nextBrandId, amount: nextAmount, tickets: nextTickets, note: nextNote }
+    };
+
+    const bBefore = brandById(pendingSaleEditDraft.before.brandId);
+    const bAfter = brandById(pendingSaleEditDraft.after.brandId);
+    document.getElementById("saleChangeDiffBox").textContent =
+      `ANTES:\n  ${pendingSaleEditDraft.before.date} · ${pendingSaleEditDraft.before.shift} · ${bBefore.name} · ${money(pendingSaleEditDraft.before.amount)} (${pendingSaleEditDraft.before.tickets} tix) · ${pendingSaleEditDraft.before.note || "—"}\n\nDESPUÉS:\n  ${pendingSaleEditDraft.after.date} · ${pendingSaleEditDraft.after.shift} · ${bAfter.name} · ${money(pendingSaleEditDraft.after.amount)} (${pendingSaleEditDraft.after.tickets} tix) · ${pendingSaleEditDraft.after.note || "—"}`;
+
+    document.getElementById("editSaleModal").classList.remove("open");
+    document.getElementById("confirmSaleChangeModal").classList.add("open");
+  });
+
+  function closeConfirmSaleChange() {
+    document.getElementById("confirmSaleChangeModal").classList.remove("open");
+    pendingSaleEditDraft = null;
+  }
+  document.getElementById("btnCloseConfirmSaleChangeModal").addEventListener("click", closeConfirmSaleChange);
+  document.getElementById("btnUndoSaleChange").addEventListener("click", () => {
+    closeConfirmSaleChange();
+    toast("Cambio deshecho");
+  });
+
+  async function persistSaleUpdateCloud(draft) {
+    if (!authClient || !authUser) return;
+    const brandObj = brandById(draft.after.brandId);
+    const payload = {
+      date: draft.after.date,
+      fecha: draft.after.date,
+      shift: draft.after.shift,
+      brand_id: draft.after.brandId,
+      marca: (brandObj && brandObj.name) || draft.after.brandId,
+      amount: draft.after.amount,
+      monto: draft.after.amount,
+      tickets: draft.after.tickets,
+      note: draft.after.note,
+      producto: draft.after.note || "Venta POS",
+      updated_at: new Date().toISOString()
+    };
+    const isNumericId = /^\d+$/.test(String(draft.id));
+    const q = authClient.from("ventas_diarias").update(payload).eq("id", isNumericId ? Number(draft.id) : draft.id);
+    const { error } = await q;
+    if (error) throw error;
+  }
+
+  document.getElementById("btnSaveSaleChange").addEventListener("click", async () => {
+    if (!pendingSaleEditDraft) return;
+    const draft = pendingSaleEditDraft;
+    const sale = state.sales.find(x => String(x.id) === String(draft.id));
+    if (!sale) { closeConfirmSaleChange(); return; }
+
+    sale.date = draft.after.date;
+    sale.shift = draft.after.shift;
+    sale.brandId = draft.after.brandId;
+    sale.amount = draft.after.amount;
+    sale.tickets = draft.after.tickets;
+    sale.note = draft.after.note;
+
+    saveLocalBackup();
+    try {
+      await persistSaleUpdateCloud(draft);
+      toast("Venta actualizada en nube y resúmenes");
+    } catch (err) {
+      toast("Aviso nube al editar venta: " + (err.message || err));
+    }
+    closeConfirmSaleChange();
+    renderAll();
+  });
+
+  function closeConfirmDeleteSale() {
+    document.getElementById("confirmDeleteSaleModal").classList.remove("open");
+    pendingSaleDeleteId = null;
+  }
+  document.getElementById("btnCloseConfirmDeleteSaleModal").addEventListener("click", closeConfirmDeleteSale);
+  document.getElementById("btnCancelDeleteSale").addEventListener("click", () => {
+    closeConfirmDeleteSale();
+    toast("Eliminación cancelada");
+  });
+
+  document.getElementById("btnConfirmDeleteSalePermanent").addEventListener("click", async () => {
+    if (!pendingSaleDeleteId) return;
+    const id = pendingSaleDeleteId;
+    if (authClient && authUser) {
+      const isNumericId = /^\d+$/.test(String(id));
+      const { error } = await authClient.from("ventas_diarias").delete().eq("id", isNumericId ? Number(id) : id);
+      if (error) {
+        toast("Eliminación bloqueada por RLS/nube: " + error.message);
+        return;
+      }
+    }
+    state.sales = state.sales.filter(x => String(x.id) !== String(id));
+    saveLocalBackup();
+    closeConfirmDeleteSale();
+    toast("Venta eliminada de manera permanente");
     renderAll();
   });
 
