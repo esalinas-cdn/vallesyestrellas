@@ -1103,7 +1103,6 @@
         draft_brand_id: sh.draftBrandId || null,
         pending_brand_id: sh.pendingBrandId || null
       });
-    });
 
     const modesToTry = turnosSchemaMode && ["brand_id", "empresa_id", "brand_name"].includes(turnosSchemaMode)
       ? [turnosSchemaMode, "brand_id", "empresa_id", "brand_name"].filter((v, i, a) => a.indexOf(v) === i)
@@ -1303,7 +1302,6 @@
         renderAll();
       });
     });
-    });
   }
 
   function populateShiftBrandSelect(selectedId) {
@@ -1392,7 +1390,6 @@
         if (!sale) return;
         openEditSaleModal(sale);
       });
-    });
 
     document.querySelectorAll("[data-del-sale]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1401,7 +1398,6 @@
         if (!sale) return;
         openConfirmDeleteSaleModal(sale);
       });
-    });
 
     if (activeCycle) {
       document.getElementById("shiftModeSelect").value = activeCycle.mode || "half_day";
@@ -1687,7 +1683,6 @@ Rubro con menos ventas: ${lowRubro}`;
           renderAll();
         }
       });
-    });
 
     const repSel = document.getElementById("adminReportCycleSelect");
     const prevRep = repSel.value;
@@ -1712,7 +1707,6 @@ Rubro con menos ventas: ${lowRubro}`;
         toast("Ciclo activo: " + state.activeCycleCode);
         renderAll();
       });
-    });
 
     document.querySelectorAll("[data-edit-cycle]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1726,7 +1720,6 @@ Rubro con menos ventas: ${lowRubro}`;
         document.getElementById("editCycleStatus").value = c.status;
         document.getElementById("editCycleModal").classList.add("open");
       });
-    });
 
     document.querySelectorAll("[data-del-cycle]").forEach(btn => {
       btn.addEventListener("click", async () => {
@@ -1746,7 +1739,6 @@ Rubro con menos ventas: ${lowRubro}`;
         toast("Ciclo eliminado: " + code);
         renderAll();
       });
-    });
 
     document.getElementById("adminBrandsBody").innerHTML = brands.map(b =>
       `<tr><td><strong>${b.name}</strong></td><td><span class="badge badge-rubro">${b.rubro}</span></td><td>${b.isLeader ? '<span class="badge badge-leader">★ Líder</span>' : `<button type="button" class="btn btn-sm" data-leader="${b.id}">Hacer líder</button>`}</td><td style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" data-edit-brand="${b.id}">Editar</button><button type="button" class="btn btn-sm btn-danger-soft" data-del-brand="${b.id}">Quitar</button></td></tr>`
@@ -1763,7 +1755,6 @@ Rubro con menos ventas: ${lowRubro}`;
         document.getElementById("editBrandLeader").value = b.isLeader ? "true" : "false";
         document.getElementById("editBrandModal").classList.add("open");
       });
-    });
 
     document.querySelectorAll("[data-leader]").forEach(btn => {
       btn.addEventListener("click", async () => {
@@ -1775,7 +1766,6 @@ Rubro con menos ventas: ${lowRubro}`;
         saveLocalBackup();
         renderAll();
       });
-    });
 
     document.querySelectorAll("[data-del-brand]").forEach(btn => {
       btn.addEventListener("click", async () => {
@@ -1789,7 +1779,6 @@ Rubro con menos ventas: ${lowRubro}`;
         saveLocalBackup();
         renderAll();
       });
-    });
 
     applyAuthScreenAndRole();
     renderAdminExecutiveStats();
@@ -2095,16 +2084,6 @@ Rubro con menos ventas: ${lowRubro}`;
     document.getElementById("saleAmount").value = "";
     document.getElementById("saleNote").value = "";
     toast("Venta registrada");
-    renderAll();
-  });
-
-  
-
-  
-    saveLocalBackup();
-    let sendOk = true;
-    try { await upsertShiftsCloud(changed); } catch (e) { sendOk = false; toast("Aviso nube: " + (e.message || e)); }
-    toast(changed.length ? (sendOk ? `Se enviaron ${changed.length} cambio(s) a administrador` : `Guardado local (${changed.length} cambio(s)); revisar permisos en nube`) : "No hay cambios en borrador");
     renderAll();
   });
 
