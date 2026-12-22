@@ -2205,10 +2205,15 @@ AM: ${money(anAm)} (${amPct}%) · PM: ${money(anPm)} (${pmPct}%)`;
     toast("Cambio deshecho");
   });
 
+  let ventasSchemaMode = null;
+
   async function persistSaleUpdateCloud(draft) {
     if (!authClient || !authUser) return;
     const brandObj = brandById(draft.after.brandId);
-    const payload = {
+    const isNumericId = /^\d+$/.test(String(draft.id));
+    const idVal = isNumericId ? Number(draft.id) : draft.id;
+
+    const payloadFull = {
       date: draft.after.date,
       fecha: draft.after.date,
       shift: draft.after.shift,
@@ -2221,10 +2226,52 @@ AM: ${money(anAm)} (${amPct}%) · PM: ${money(anPm)} (${pmPct}%)`;
       producto: draft.after.note || "Venta POS",
       updated_at: new Date().toISOString()
     };
-    const isNumericId = /^\d+$/.test(String(draft.id));
-    const q = authClient.from("ventas_diarias").update(payload).eq("id", isNumericId ? Number(draft.id) : draft.id);
-    const { error } = await q;
-    if (error) throw error;
+    const payloadEnglish = {
+      date: draft.after.date,
+      shift: draft.after.shift,
+      brand_id: draft.after.brandId,
+      amount: draft.after.amount,
+      tickets: draft.after.tickets,
+      note: draft.after.note
+    };
+    const payloadSpanish = {
+      fecha: draft.after.date,
+      marca: (brandObj && brandObj.name) || draft.after.brandId,
+      monto: draft.after.amount,
+      producto: draft.after.note || "Venta POS"
+    };
+
+    const candidates = ventasSchemaMode === "english"
+      ? [payloadEnglish, payloadFull, payloadSpanish]
+      : ventasSchemaMode === "spanish"
+      ? [payloadSpanish, payloadFull, payloadEnglish]
+      : [payloadFull, payloadEnglish, payloadSpanish];
+
+    let lastErr = null;
+    for (let i = 0; i < candidates.length; i++) {
+      const payload = candidates[i];
+      const { data, error } = await authClient
+        .from("ventas_diarias")
+        .update(payload)
+        .eq("id", idVal)
+        .select("id");
+
+      if (!error) {
+        if (Array.isArray(data) && data.length > 0) {
+          ventasSchemaMode = payload === payloadEnglish ? "english" : (payload === payloadSpanish ? "spanish" : "full");
+          return;
+        }
+        lastErr = new Error("No se encontró la fila en ventas_diarias para actualizar (posible RLS o ID distinto).");
+        continue;
+      }
+
+      lastErr = error;
+      const msg = String(error.message || "");
+      const isMissingCol = msg.includes("schema cache") || msg.includes("column") || error.code === "PGRST204" || error.code === "42703";
+      if (!isMissingCol) throw error;
+    }
+
+    throw lastErr || new Error("No se pudo actualizar ventas_diarias.");
   }
 
   document.getElementById("btnSaveSaleChange").addEventListener("click", async () => {
@@ -2240,15 +2287,24 @@ AM: ${money(anAm)} (${amPct}%) · PM: ${money(anPm)} (${pmPct}%)`;
     sale.tickets = draft.after.tickets;
     sale.note = draft.after.note;
 
-    saveLocalBackup();
     try {
       await persistSaleUpdateCloud(draft);
+      saveLocalBackup();
       toast("Venta actualizada en nube y resúmenes");
+      closeConfirmSaleChange();
+      await syncFromSupabase(state.activeCycleCode);
     } catch (err) {
-      toast("Aviso nube al editar venta: " + (err.message || err));
+      sale.date = draft.before.date;
+      sale.shift = draft.before.shift;
+      sale.brandId = draft.before.brandId;
+      sale.amount = draft.before.amount;
+      sale.tickets = draft.before.tickets;
+      sale.note = draft.before.note;
+      saveLocalBackup();
+      toast("No se pudo sobrescribir en nube: " + (err.message || err));
+      closeConfirmSaleChange();
+      renderAll();
     }
-    closeConfirmSaleChange();
-    renderAll();
   });
 
   function closeConfirmDeleteSale() {
