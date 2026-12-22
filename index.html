@@ -1075,7 +1075,6 @@
 
     const buildPayload = (mode) => validRows.map(sh => {
       const base = {
-        id: sh.id,
         cycle_code: sh.cycleCode,
         date: sh.date,
         shift: sh.shift,
@@ -1098,9 +1097,6 @@
           pending_brand_name: (p && p.name) || null
         });
       }
-      if (mode === "minimal") {
-        return { id: sh.id, cycle_code: sh.cycleCode, date: sh.date, shift: sh.shift };
-      }
       return Object.assign(base, {
         brand_id: sh.brandId || null,
         draft_brand_id: sh.draftBrandId || null,
@@ -1108,7 +1104,7 @@
       });
     });
 
-    const modesToTry = turnosSchemaMode && turnosSchemaMode !== "minimal"
+    const modesToTry = turnosSchemaMode && ["brand_id", "empresa_id", "brand_name"].includes(turnosSchemaMode)
       ? [turnosSchemaMode, "brand_id", "empresa_id", "brand_name"].filter((v, i, a) => a.indexOf(v) === i)
       : ["brand_id", "empresa_id", "brand_name"];
 
@@ -1119,22 +1115,28 @@
         .from("turnos_mensuales")
         .upsert(payload, { onConflict: "cycle_code,date,shift" })
         .select("id,cycle_code,date,shift");
-      if (!error && Array.isArray(data) && data.length === validRows.length) {
+      if (!error && Array.isArray(data) && data.length > 0) {
         turnosSchemaMode = mode;
+        const byKey = new Map(data.map(d => [`${d.cycle_code}__${d.date}__${d.shift}`, d.id]));
         validRows.forEach(sh => {
+          const dbId = byKey.get(`${sh.cycleCode}__${sh.date}__${sh.shift}`);
+          if (dbId !== undefined && dbId !== null) sh.id = String(dbId);
           sh.manualEditedAt = nowIso;
           sh.cloudSynced = true;
         });
         return;
       }
 
-      // Fallback update-then-insert por llave (cycle_code, date, shift) para evitar conflictos por id antiguo
+      // Fallback update-then-insert por llave (cycle_code, date, shift) sin enviar id string a bigint
       let fallbackOk = true;
       for (let i = 0; i < validRows.length; i++) {
         const sh = validRows[i];
         const rowPayload = payload[i];
         const updFields = Object.assign({}, rowPayload);
-        delete updFields.id;
+        delete updFields.cycle_code;
+        delete updFields.date;
+        delete updFields.shift;
+
         const { data: updData, error: updErr } = await authClient
           .from("turnos_mensuales")
           .update(updFields)
@@ -1147,12 +1149,20 @@
           fallbackOk = false;
           break;
         }
-        if (!updData || !updData.length) {
-          const { error: insErr } = await authClient.from("turnos_mensuales").insert([rowPayload]);
+        if (updData && updData.length) {
+          sh.id = String(updData[0].id);
+        } else {
+          const { data: insData, error: insErr } = await authClient
+            .from("turnos_mensuales")
+            .insert([rowPayload])
+            .select("id");
           if (insErr) {
             lastErr = insErr;
             fallbackOk = false;
             break;
+          }
+          if (insData && insData[0] && insData[0].id !== undefined) {
+            sh.id = String(insData[0].id);
           }
         }
       }
@@ -1172,45 +1182,6 @@
       const isRlsOrPerm = msg.includes("row-level security") || msg.includes("permission") || code === "42501";
       if (isRlsOrPerm) throw lastErr;
       if (!isMissingCol && code !== "42P10") break;
-    }
-
-    // Último recurso: si la tabla no tiene columnas relacionales de asignación, intentar actualizar datos_turnos por mes
-    try {
-      const byMonth = new Map();
-      validRows.forEach(sh => {
-        const mKey = String(sh.date || "").slice(0, 7);
-        if (!mKey) return;
-        if (!byMonth.has(mKey)) byMonth.set(mKey, []);
-        byMonth.get(mKey).push(sh);
-      });
-      for (const [mKey, mRows] of byMonth.entries()) {
-        const code = mRows[0].cycleCode;
-        const { data: existingRows, error: selErr } = await authClient
-          .from("turnos_mensuales")
-          .select("id,datos_turnos")
-          .eq("cycle_code", code)
-          .limit(10);
-        if (selErr || !existingRows || !existingRows.length) continue;
-        const targetRow = existingRows.find(r => r.datos_turnos && typeof r.datos_turnos === "object") || existingRows[0];
-        const nextJson = Object.assign({}, (targetRow.datos_turnos && typeof targetRow.datos_turnos === "object") ? targetRow.datos_turnos : {});
-        mRows.forEach(sh => {
-          const effId = sh.brandId || sh.pendingBrandId || sh.draftBrandId || "";
-          const b = brandById(effId);
-          const dayObj = Object.assign({}, nextJson[sh.date] || {});
-          dayObj[sh.shift] = (b && b.name) || effId;
-          nextJson[sh.date] = dayObj;
-        });
-        const { error: updJsonErr } = await authClient
-          .from("turnos_mensuales")
-          .update({ datos_turnos: nextJson, updated_at: nowIso })
-          .eq("id", targetRow.id);
-        if (!updJsonErr) {
-          mRows.forEach(sh => { sh.manualEditedAt = nowIso; sh.cloudSynced = true; });
-          return;
-        }
-      }
-    } catch (jsonErr) {
-      console.warn("Legacy datos_turnos mirror failed:", jsonErr);
     }
 
     throw lastErr || new Error("No se pudieron sincronizar los turnos para el resto de sesiones.");
