@@ -987,29 +987,29 @@
       }
 
       const prevCycleShifts = state.shifts.filter(s => s.cycleCode === code);
+      const shiftKey = (x) => `${x.cycleCode || code}__${x.date}__${x.shift}`;
+      const localByKey = new Map(prevCycleShifts.map(x => [shiftKey(x), x]));
+
       const mergedShifts = mappedShifts.map(remoteSh => {
-        const localSh = prevCycleShifts.find(x => x.cycleCode === code && x.date === remoteSh.date && x.shift === remoteSh.shift);
-        if (localSh && localSh.manualEditedAt && localSh.cloudSynced === false) {
-          const ageMs = Date.now() - Date.parse(localSh.manualEditedAt);
-          if (!Number.isNaN(ageMs) && ageMs < 120000) {
-            return Object.assign({}, remoteSh, {
-              brandId: localSh.brandId,
-              draftBrandId: localSh.draftBrandId,
-              pendingBrandId: localSh.pendingBrandId,
-              manualEditedAt: localSh.manualEditedAt,
-              cloudSynced: false
-            });
-          }
+        const localSh = localByKey.get(shiftKey(remoteSh));
+        if (localSh && localSh.cloudSynced === false) {
+          return Object.assign({}, remoteSh, {
+            brandId: localSh.brandId,
+            draftBrandId: localSh.draftBrandId,
+            pendingBrandId: localSh.pendingBrandId,
+            manualEditedAt: localSh.manualEditedAt,
+            cloudSynced: false
+          });
         }
         return remoteSh;
       });
-      // Preservar turnos manuales locales que aún no existían en la consulta remota
-      prevCycleShifts.forEach(localSh => {
-        if (localSh.manualEditedAt && localSh.cloudSynced === false) {
-          const exists = mergedShifts.some(x => x.date === localSh.date && x.shift === localSh.shift);
-          if (!exists) mergedShifts.push(localSh);
+
+      for (const localSh of prevCycleShifts) {
+        if (localSh.cloudSynced === false && !mergedShifts.some(r => shiftKey(r) === shiftKey(localSh))) {
+          mergedShifts.push(localSh);
         }
-      });
+      }
+
       state.shifts = state.shifts.filter(s => s.cycleCode !== code).concat(mergedShifts);
       saveLocalBackup();
       setSyncPill("Nube: sincronizada", "ok");
