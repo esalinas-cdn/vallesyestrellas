@@ -1455,23 +1455,37 @@
       ? rubroArr.map(([r, v]) => `<div class="bar-row"><div class="bar-meta"><span><strong>${r}</strong></span><strong>${money(v)}</strong></div><div class="bar-track"><div class="bar-fill alt" style="width:${Math.round((v / maxR) * 100)}%"></div></div></div>`).join("")
       : `<p class="muted" style="font-size:12.5px;">Sin ventas en el filtro.</p>`;
 
-    // Evolución temporal por ticket/registro de venta (línea SVG)
-    const ticketSeries = anSales
-      .slice()
-      .sort((a, b) => {
-        const dCmp = String(a.date || "").localeCompare(String(b.date || ""));
-        if (dCmp !== 0) return dCmp;
-        const sCmp = String(a.shift || "").localeCompare(String(b.shift || ""));
-        if (sCmp !== 0) return sCmp;
-        return String(a.id || "").localeCompare(String(b.id || ""));
-      })
-      .map((s, idx) => {
-        const b = brandById(s.brandId);
-        const tixCount = Math.max(1, Number(s.tickets || 1));
-        const amt = Number(s.amount || 0);
-        const label = `${s.date || "Sin fecha"} · ${s.shift || "AM"} · #${idx + 1}`;
-        const tooltip = `${s.date || ""} (${s.shift || ""}) · ${b.name} · ${money(amt)} (${tixCount} tix)${s.note ? " · " + s.note : ""}`;
-        return { id: s.id, date: s.date || "", label, shortLabel: `${(s.date || "").slice(5)} #${idx + 1}`, tooltip, val: amt };
+    // Evolución temporal por día (suma de ventas del historial por fecha)
+    const dayMap = new Map();
+    anSales.forEach(s => {
+      const iso = s.date || "Sin fecha";
+      const amt = Number(s.amount || 0);
+      const tix = Math.max(1, Number(s.tickets || 1));
+      const b = brandById(s.brandId);
+      const prev = dayMap.get(iso) || { date: iso, val: 0, txCount: 0, tickets: 0, shifts: new Set(), brands: new Set() };
+      prev.val += amt;
+      prev.txCount += 1;
+      prev.tickets += tix;
+      if (s.shift) prev.shifts.add(s.shift);
+      if (b && b.name) prev.brands.add(b.name);
+      dayMap.set(iso, prev);
+    });
+
+    const dailySeries = Array.from(dayMap.values())
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .map(d => {
+        const shiftsTxt = Array.from(d.shifts).sort().join("/") || "AM/PM";
+        const tooltip = `${d.date} · Total día: ${money(d.val)} · ${d.txCount} registro(s) · ${d.tickets} tix · Jornadas: ${shiftsTxt}`;
+        return {
+          id: d.date,
+          date: d.date,
+          label: d.date,
+          shortLabel: d.date.slice(5) || d.date,
+          tooltip,
+          val: d.val,
+          txCount: d.txCount,
+          tickets: d.tickets
+        };
       });
 
     const trendSubtitle = document.getElementById("trendSubtitle");
@@ -1480,35 +1494,35 @@
 
     if (trendSubtitle) {
       trendSubtitle.textContent = hasDateFilter
-        ? `Tendencia de ventas por ticket/registro en el rango ${anFrom || "inicio"} a ${anTo || "fin"} (${ticketSeries.length} registros).`
-        : `Tendencia de ventas por ticket/registro en el historial total del ciclo ${anCode} (${ticketSeries.length} registros).`;
+        ? `Tendencia diaria (suma de ventas por fecha) del rango ${anFrom || "inicio"} a ${anTo || "fin"} (${dailySeries.length} días con venta).`
+        : `Tendencia diaria (suma de ventas por fecha) del historial total del ciclo ${anCode} (${dailySeries.length} días con venta).`;
     }
 
-    if (!ticketSeries.length) {
+    if (!dailySeries.length) {
       if (trendBadges) trendBadges.innerHTML = "";
-      if (trendContainer) trendContainer.innerHTML = `<p class="muted" style="font-size:12.5px;">Sin tickets registrados en el período seleccionado.</p>`;
+      if (trendContainer) trendContainer.innerHTML = `<p class="muted" style="font-size:12.5px;">Sin ventas registradas en el período seleccionado.</p>`;
     } else {
-      let maxPt = ticketSeries[0], minPt = ticketSeries[0];
-      ticketSeries.forEach(pt => {
+      let maxPt = dailySeries[0], minPt = dailySeries[0];
+      dailySeries.forEach(pt => {
         if (pt.val > maxPt.val) maxPt = pt;
         if (pt.val < minPt.val) minPt = pt;
       });
       if (trendBadges) {
         trendBadges.innerHTML =
-          `<span class="badge badge-ok">Mayor ticket: ${escapeHtml(maxPt.label)} (${money(maxPt.val)})</span>` +
-          `<span class="badge badge-rubro">Menor ticket: ${escapeHtml(minPt.label)} (${money(minPt.val)})</span>`;
+          `<span class="badge badge-ok">Mayor día: ${escapeHtml(maxPt.label)} (${money(maxPt.val)})</span>` +
+          `<span class="badge badge-rubro">Menor día: ${escapeHtml(minPt.label)} (${money(minPt.val)})</span>`;
       }
-      const W = Math.max(760, ticketSeries.length * 46 + 90), H = 220, padL = 62, padR = 28, padT = 22, padB = 42;
+      const W = Math.max(760, Math.min(1800, dailySeries.length * 26 + 96)), H = 220, padL = 64, padR = 28, padT = 22, padB = 42;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      const vals = ticketSeries.map(p => p.val);
+      const vals = dailySeries.map(p => p.val);
       const vMin = Math.min(...vals);
       const vMax = Math.max(...vals);
       const span = vMax - vMin === 0 ? Math.max(1, vMax) : vMax - vMin;
       const baseMin = vMax - vMin === 0 ? 0 : vMin;
 
-      const coords = ticketSeries.map((pt, i) => {
-        const x = ticketSeries.length === 1 ? padL + plotW / 2 : padL + (i / (ticketSeries.length - 1)) * plotW;
+      const coords = dailySeries.map((pt, i) => {
+        const x = dailySeries.length === 1 ? padL + plotW / 2 : padL + (i / (dailySeries.length - 1)) * plotW;
         const norm = (pt.val - baseMin) / (vMax - vMin === 0 ? Math.max(1, vMax) : span);
         const y = padT + plotH - Math.max(0, Math.min(1, norm)) * plotH;
         return Object.assign({}, pt, { x, y });
@@ -1516,7 +1530,7 @@
 
       const linePts = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
       const areaPts = `${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ` + linePts + ` ${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`;
-      const stepLabel = Math.max(1, Math.ceil(coords.length / 10));
+      const stepLabel = Math.max(1, Math.ceil(coords.length / 12));
 
       const gridLines = [0, 0.5, 1].map(t => {
         const y = padT + plotH - t * plotH;
@@ -1526,10 +1540,10 @@
       }).join("");
 
       const dots = coords.map(c => {
-        const isMax = c.id === maxPt.id && c.val === maxPt.val;
-        const isMin = c.id === minPt.id && c.val === minPt.val && maxPt.id !== minPt.id;
+        const isMax = c.date === maxPt.date && c.val === maxPt.val;
+        const isMin = c.date === minPt.date && c.val === minPt.val && maxPt.date !== minPt.date;
         const fill = isMax ? "#15803d" : isMin ? "#d97706" : "#0f766e";
-        const r = (isMax || isMin) ? 6 : 4.2;
+        const r = (isMax || isMin) ? 5.8 : 3.8;
         return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r}" fill="${fill}" stroke="#fff" stroke-width="1.5"><title>${escapeHtml(c.tooltip)}</title></circle>`;
       }).join("");
 
@@ -1539,7 +1553,7 @@
       }).join("");
 
       if (trendContainer) {
-        trendContainer.innerHTML = `<svg class="trend-svg" style="width:${W}px;" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de tendencia de ventas por ticket">
+        trendContainer.innerHTML = `<svg class="trend-svg" style="width:${W}px;" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de tendencia de ventas por día">
           <defs>
             <linearGradient id="trendAreaGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#0f766e" stop-opacity="0.22" />
