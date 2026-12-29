@@ -153,12 +153,6 @@
   .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; }
   .chip button { border: none; background: none; color: var(--danger); font-weight: 700; cursor: pointer; padding: 0 2px; }
-  .bar-row { margin-bottom: 10px; }
-  .bar-meta { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; gap: 8px; }
-  .bar-track { height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
-  .bar-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.25s ease; }
-  .bar-fill.alt { background: var(--accent); }
-  .bar-fill.leader { background: #b45309; }
   .whatsapp-preview { background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; color: #0f172a; }
   .modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(9,9,11,0.72); display: none; align-items: center; justify-content: center; padding: 16px; }
   .modal-backdrop.open { display: flex; }
@@ -180,52 +174,20 @@
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   }
   .shift-picker-menu {
-    position: fixed;
-    z-index: 95;
-    min-width: 240px;
-    max-width: 300px;
-    max-height: 300px;
-    overflow-y: auto;
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
-    padding: 6px;
+    position: fixed; z-index: 95; min-width: 240px; max-width: 300px; max-height: 300px;
+    overflow-y: auto; background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22); padding: 6px;
   }
-  .shift-picker-header {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--muted);
-    padding: 4px 8px 6px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 4px;
-  }
+  .shift-picker-header { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 8px 6px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
   .shift-picker-item {
-    width: 100%;
-    appearance: none;
-    border: none;
-    background: transparent;
-    text-align: left;
-    padding: 7px 9px;
-    border-radius: 7px;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--text);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    width: 100%; appearance: none; border: none; background: transparent; text-align: left;
+    padding: 7px 9px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--text);
+    cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
   .shift-picker-item:hover { background: var(--surface-2); }
   .shift-picker-item.active { background: var(--primary-soft); color: var(--primary); }
   .shift-picker-item.clear-item { color: var(--danger); border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
-  .trend-chart-wrap { width: 100%; overflow-x: auto; padding: 6px 0 2px; }
-  .trend-svg { width: 100%; min-width: 520px; height: 220px; display: block; }
-  @media print {
-    .topbar, .nav-bar, .toast, .modal-backdrop { display: none !important; }
-    body { background: #fff; }
-  }
+  @media print { .topbar, .nav-bar, .toast, .modal-backdrop { display: none !important; } body { background: #fff; } }
 </style>
 </head>
 <body>
@@ -247,11 +209,12 @@
       </div>
     </div>
     <form id="authForm" style="display:flex;flex-direction:column;gap:12px;">
-      <div class="field"><label for="authEmailInput">Correo electrónico</label><input id="authEmailInput" type="email" required autocomplete="username" /></div>
-      <div class="field"><label for="authPasswordInput">Contraseña</label><input id="authPasswordInput" type="password" required autocomplete="current-password" /></div>
+      <div class="field"><label for="authEmailInput">Correo electrónico</label><input id="authEmailInput" type="email" required placeholder="grupo@vallesyestrellas.cl" autocomplete="username" /></div>
+      <div class="field"><label for="authPasswordInput">Contraseña</label><input id="authPasswordInput" type="password" required placeholder="••••••••" autocomplete="current-password" /></div>
       <div id="authErrorBox" class="error-box" style="display:none;"></div>
       <button type="submit" class="btn btn-primary" id="btnSubmitAuth">Entrar al sistema</button>
     </form>
+    <div class="muted" style="font-size:12px;margin-top:14px;text-align:center;">Sistema Piloto · CDN La Serena · Contacto edgar.salinas@centrossercotec.cl</div>
   </div>
 </div>
 
@@ -296,9 +259,9 @@
         <div class="kpi"><div class="kpi-label">Ventas del Ciclo</div><div class="kpi-value" id="kpiCycleSales">$0</div><div class="kpi-sub" id="kpiCycleTxCount">0 registros</div></div>
         <div class="kpi"><div class="kpi-label">Ventas Hoy</div><div class="kpi-value" id="kpiTodaySales">$0</div><div class="kpi-sub" id="kpiTodayBreakdown">AM: $0 · PM: $0</div></div>
         <div class="kpi"><div class="kpi-label">Emprendedores</div><div class="kpi-value" id="kpiActiveBrands">0</div><div class="kpi-sub" id="kpiLeaderName">Líder: —</div></div>
-        <div class="kpi"><div class="kpi-label">Estado de Turnos</div><div class="kpi-value" id="kpiShiftStatus" style="font-size:17px;">Turnos activos</div><div class="kpi-sub" id="kpiPendingShiftsSub">Sincronizado</div></div>
+        <div class="kpi"><div class="kpi-label">Estado de Turnos</div><div class="kpi-value" id="kpiShiftStatus" style="font-size:17px;">Turnos validados</div><div class="kpi-sub" id="kpiPendingShiftsSub">0 pendientes</div></div>
       </div>
-      <div class="card mt-4"><p class="muted" style="margin:0;">Módulo POS activo (sin cambios respecto a tu versión funcional).</p></div>
+      <div class="card mt-4"><p class="muted" style="margin:0;">Módulo POS activo.</p></div>
     </section>
 
     <section id="view-shifts" class="view-section">
@@ -341,11 +304,11 @@
     </section>
 
     <section id="view-analytics" class="view-section">
-      <div class="card"><h2 class="card-title">Analítica e Informes</h2><p class="card-desc">Sin cambios respecto a tu versión funcional.</p></div>
+      <div class="card"><h2 class="card-title">Analítica e Informes</h2></div>
     </section>
 
     <section id="view-admin" class="view-section">
-      <div class="card"><h2 class="card-title">Módulo Administrador</h2><p class="card-desc">Sin cambios respecto a tu versión funcional.</p></div>
+      <div class="card"><h2 class="card-title">Módulo Administrador</h2></div>
     </section>
   </main>
 
@@ -358,9 +321,7 @@
       <h3 class="card-title">Confirmar cambios de turnos</h3>
       <button type="button" class="btn btn-sm" id="btnCloseConfirmShiftsModal">✕</button>
     </div>
-    <p class="card-desc mt-3">
-      Esto sobrescribirá la distribución de turnos del mes seleccionado en Supabase y actualizará las sesiones de Admin, Líder y Grupo.
-    </p>
+    <p class="card-desc mt-3">Esto sobrescribirá la distribución de turnos del mes seleccionado en Supabase y actualizará las sesiones de Admin, Líder y Grupo.</p>
     <div id="shiftsDiffSummary" class="whatsapp-preview mt-3"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
       <button type="button" class="btn" id="btnCancelConfirmShifts">Cancelar</button>
@@ -384,7 +345,7 @@
       authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
     }
   } catch (e) {
-    console.warn("Supabase init error:", e);
+    console.warn("Supabase client error:", e);
   }
 
   let authUser = null;
@@ -452,6 +413,21 @@
   function canWriteOperational() { return authRole === "admin" || authRole === "lider"; }
   function getCycleBrands(code) { return state.brands.filter(b => b.cycleCode === code); }
   function brandById(id) { return state.brands.find(b => b.id === id) || { id: "", name: "Sin asignar", rubro: "—" }; }
+
+  function applyAuthScreenAndRole() {
+    const gate = document.getElementById("authGateScreen");
+    const shell = document.getElementById("appShell");
+    const adminTab = document.querySelector('.tab-btn[data-tab="admin"]');
+    if (!authUser) {
+      gate.style.display = "flex";
+      shell.style.display = "none";
+      return;
+    }
+    gate.style.display = "none";
+    shell.style.display = "block";
+    document.getElementById("headerAuthBadge").textContent = `${authRole} · ${authUser.email}`;
+    if (adminTab) adminTab.style.display = isAdmin() ? "inline-flex" : "none";
+  }
 
   function closeShiftPickerDropdown() {
     if (activeShiftPickerEl && activeShiftPickerEl.parentNode) {
@@ -585,7 +561,8 @@
           holidays: Array.isArray(r.holidays) ? r.holidays : [], isActive: Boolean(r.is_active)
         }));
         const activeRow = cyclesRows.find(r => r.is_active);
-        state.activeCycleCode = preferredCycleCode || (activeRow && activeRow.code) || state.cycles[0].code;
+        const metaCycle = authUser.user_metadata && authUser.user_metadata.cycle_code;
+        state.activeCycleCode = preferredCycleCode || metaCycle || (activeRow && activeRow.code) || state.cycles[0].code;
       }
       const code = state.activeCycleCode;
       const [empRes, salesRes, shiftsRes] = await Promise.all([
@@ -633,7 +610,7 @@
       .channel("turnos_mensuales_live")
       .on("postgres_changes", { event: "*", schema: "public", table: "turnos_mensuales" }, async (payload) => {
         if (shiftEditActive || syncInFlight) return;
-        const code = payload && (payload.new && payload.new.cycle_code || payload.old && payload.old.cycle_code);
+        const code = payload && ((payload.new && payload.new.cycle_code) || (payload.old && payload.old.cycle_code));
         if (!code || code === state.activeCycleCode) {
           await syncFromSupabase(state.activeCycleCode);
         }
@@ -642,12 +619,11 @@
   }
 
   function renderAll() {
+    applyAuthScreenAndRole();
     const activeCode = state.activeCycleCode;
     const activeCycle = state.cycles.find(c => c.code === activeCode) || state.cycles[0];
     const brands = getCycleBrands(activeCode);
     document.getElementById("headerCycleBadge").textContent = activeCode;
-    document.getElementById("headerAuthBadge").textContent = authUser ? `${authRole} · ${authUser.email}` : "Invitado";
-    document.querySelector('.tab-btn[data-tab="admin"]').style.display = isAdmin() ? "inline-flex" : "none";
 
     const cycleShifts = state.shifts.filter(s => s.cycleCode === activeCode);
     const cycleSales = state.sales.filter(s => s.cycleCode === activeCode);
@@ -708,7 +684,7 @@
           };
 
           const modeBtn = (!isHol && canWriteOperational() && shiftEditActive)
-            ? `<button type="button" class="day-mode-btn" data-toggle-day-mode="${iso}" title="Alternar 1 empresa (día completo) o 2 empresas">${isFullDaySingle ? "Día completo" : "2 jornadas"}</button>`
+            ? `<button type="button" class="day-mode-btn" data-toggle-day-mode="${iso}">${isFullDaySingle ? "Día completo" : "2 jornadas"}</button>`
             : "";
 
           cards.push(
@@ -758,8 +734,6 @@
     }).join("") || `<tr><td colspan="6" class="muted">Sin datos de cumplimiento.</td></tr>`;
 
     updateShiftEditToolbarUI();
-    document.getElementById("authGateScreen").style.display = authUser ? "none" : "flex";
-    document.getElementById("appShell").style.display = authUser ? "block" : "none";
   }
 
   document.getElementById("btnStartShiftEdit").addEventListener("click", () => {
@@ -821,13 +795,7 @@
     shiftDraftMap.forEach((brandId, key) => {
       if (!brandId) return;
       const [date, shift] = key.split("__");
-      monthRows.push({
-        id: `sh_${code}_${date}_${shift}`,
-        cycleCode: code,
-        date,
-        shift,
-        brandId
-      });
+      monthRows.push({ id: `sh_${code}_${date}_${shift}`, cycleCode: code, date, shift, brandId });
     });
 
     try {
@@ -864,37 +832,48 @@
 
   document.getElementById("btnSyncNow").addEventListener("click", () => syncFromSupabase(state.activeCycleCode));
   document.getElementById("btnSignOutAuth").addEventListener("click", async () => {
-    if (authClient) await authClient.auth.signOut();
-    authUser = null; authRole = "guest";
-    clearSessionState();
-    renderAll();
+    try { if (authClient) await authClient.auth.signOut(); } finally {
+      authUser = null; authRole = "guest";
+      clearSessionState();
+      renderAll();
+    }
   });
 
   document.getElementById("authForm").addEventListener("submit", async e => {
     e.preventDefault();
     const errBox = document.getElementById("authErrorBox");
+    const submitBtn = document.getElementById("btnSubmitAuth");
     errBox.style.display = "none";
     if (!authClient) {
-      errBox.textContent = "No se cargó el SDK de Supabase. Revisa la conexión o recarga.";
+      errBox.textContent = "Cliente Supabase no disponible. Recarga la página.";
       errBox.style.display = "block";
       return;
     }
     const email = document.getElementById("authEmailInput").value.trim();
     const password = document.getElementById("authPasswordInput").value;
-    const { data, error } = await authClient.auth.signInWithPassword({ email, password });
-    if (error) {
-      errBox.textContent = error.message || "Error al iniciar sesión";
-      errBox.style.display = "block";
-      return;
-    }
-    authUser = (data && data.user) || null;
-    authRole = resolveRole(authUser);
-    renderAll();
+    const prevBtnText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Ingresando...";
     try {
+      const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        errBox.textContent = error.message || "Credenciales inválidas.";
+        errBox.style.display = "block";
+        return;
+      }
+      clearSessionState();
+      authUser = data.user || null;
+      authRole = resolveRole(authUser);
+      toast("Sesión iniciada");
+      renderAll();
       subscribeShiftsRealtime();
       await syncFromSupabase();
     } catch (err) {
-      toast("Sesión iniciada, revisa sincronización");
+      errBox.textContent = (err && err.message) || "Error inesperado al iniciar sesión.";
+      errBox.style.display = "block";
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = prevBtnText;
     }
   });
 
