@@ -383,7 +383,9 @@
     if (window.supabase && typeof window.supabase.createClient === "function") {
       authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
     }
-  } catch (e) {}
+  } catch (e) {
+    console.warn("Supabase init error:", e);
+  }
 
   let authUser = null;
   let authRole = "guest";
@@ -433,6 +435,11 @@
     }
   }
   let state = loadLocalBackup();
+
+  function clearSessionState() {
+    state = JSON.parse(JSON.stringify(defaultState));
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  }
 
   function resolveRole(user) {
     if (!user) return "guest";
@@ -569,7 +576,8 @@
     if (!authClient || !authUser || syncInFlight) return;
     syncInFlight = true;
     try {
-      const { data: cyclesRows } = await authClient.from("ciclos").select("*").order("start_date", { ascending: false });
+      const { data: cyclesRows, error: cErr } = await authClient.from("ciclos").select("*").order("start_date", { ascending: false });
+      if (cErr) throw cErr;
       if (Array.isArray(cyclesRows) && cyclesRows.length) {
         state.cycles = cyclesRows.map(r => ({
           code: r.code, startDate: r.start_date, endDate: r.end_date,
@@ -609,6 +617,10 @@
       saveLocalBackup();
       document.getElementById("headerSyncBadge").textContent = "Nube: sincronizada";
       document.getElementById("headerSyncBadge").className = "pill ok";
+    } catch (err) {
+      console.warn("Sync error:", err);
+      document.getElementById("headerSyncBadge").textContent = "Nube: caché";
+      document.getElementById("headerSyncBadge").className = "pill warn";
     } finally {
       syncInFlight = false;
       renderAll();
@@ -854,6 +866,7 @@
   document.getElementById("btnSignOutAuth").addEventListener("click", async () => {
     if (authClient) await authClient.auth.signOut();
     authUser = null; authRole = "guest";
+    clearSessionState();
     renderAll();
   });
 
@@ -861,6 +874,11 @@
     e.preventDefault();
     const errBox = document.getElementById("authErrorBox");
     errBox.style.display = "none";
+    if (!authClient) {
+      errBox.textContent = "No se cargó el SDK de Supabase. Revisa la conexión o recarga.";
+      errBox.style.display = "block";
+      return;
+    }
     const email = document.getElementById("authEmailInput").value.trim();
     const password = document.getElementById("authPasswordInput").value;
     const { data, error } = await authClient.auth.signInWithPassword({ email, password });
@@ -869,14 +887,31 @@
       errBox.style.display = "block";
       return;
     }
-    authUser = data.user || null;
+    authUser = (data && data.user) || null;
     authRole = resolveRole(authUser);
-    subscribeShiftsRealtime();
-    await syncFromSupabase();
+    renderAll();
+    try {
+      subscribeShiftsRealtime();
+      await syncFromSupabase();
+    } catch (err) {
+      toast("Sesión iniciada, revisa sincronización");
+    }
   });
 
   renderAll();
   if (authClient) {
+    authClient.auth.onAuthStateChange(async (_event, session) => {
+      const nextUser = (session && session.user) || null;
+      const changedUser = (!authUser && nextUser) || (authUser && nextUser && authUser.id !== nextUser.id);
+      authUser = nextUser;
+      authRole = resolveRole(authUser);
+      if (changedUser) clearSessionState();
+      renderAll();
+      if (authUser) {
+        subscribeShiftsRealtime();
+        await syncFromSupabase();
+      }
+    });
     authClient.auth.getSession().then(async ({ data }) => {
       authUser = (data && data.session && data.session.user) || null;
       authRole = resolveRole(authUser);
