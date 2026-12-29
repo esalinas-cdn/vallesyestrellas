@@ -336,7 +336,7 @@
 (function () {
   const SUPABASE_URL = "https://vlbxriszhwvgepvziiiv.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_LY2IYxqourgQmRkzwaB9rA_pZVVWhTE";
-  const STORAGE_KEY = "valles_estrellas_state_v4";
+  const STORAGE_KEY = "valles_estrellas_state_v7";
   const PASTELS = ["#e0f2fe", "#dcfce7", "#ffedd5", "#f3e8ff", "#fef9c3", "#fce7f3"];
 
   let authClient = null;
@@ -767,9 +767,7 @@
       }
     });
     document.getElementById("shiftsDiffSummary").textContent = diffs.length
-      ? `Mes: ${monthKey} (${diffs.length} ajuste(s))
-` + diffs.slice(0, 25).join("
-")
+      ? `Mes: ${monthKey} (${diffs.length} ajuste(s))\n` + diffs.slice(0, 25).join("\n")
       : `Mes: ${monthKey} (se sobrescribirá la distribución actual del mes)`;
     document.getElementById("confirmShiftsSaveModal").classList.add("open");
   });
