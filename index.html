@@ -3,349 +3,669 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Valles y Estrellas — Gestión Completa (ventas_diarias)</title>
+<title>Valles y Estrellas — Gestión de Ciclos, Turnos y Ventas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
-    --bg: #f4f6f8; --surface: #ffffff; --surface-2: #f8fafc; --border: #e2e8f0;
-    --text: #0f172a; --muted: #64748b; --primary: #0f766e; --success: #15803d;
-    --danger: #b91c1c; --danger-soft: #fef2f2; --warn: #b45309; --warn-soft: #fffbeb;
-    --radius: 14px; --radius-sm: 9px;
+    --bg: #f4f6f8;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #0f766e;
+    --primary-hover: #115e59;
+    --primary-soft: #f0fdfa;
+    --accent: #d97706;
+    --accent-soft: #fffbeb;
+    --success: #15803d;
+    --success-soft: #f0fdf4;
+    --warning: #b45309;
+    --warning-soft: #fffbeb;
+    --danger: #b91c1c;
+    --danger-soft: #fef2f2;
+    --leader: #92400e;
+    --leader-soft: #fef3c7;
+    --radius: 14px;
+    --radius-sm: 9px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-  .topbar { background: #09090b; color: #fff; padding: 14px 18px; position: sticky; top: 0; z-index: 20; }
-  .topbar-inner { max-width: 1320px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
-  .container { max-width: 1320px; margin: 0 auto; padding: 18px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
-  .btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 13px; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; font-size: 13px; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .topbar { position: sticky; top: 0; z-index: 30; background: #09090b; color: #ffffff; border-bottom: 1px solid #27272a; }
+  .topbar-inner { max-width: 1320px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand-block { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-logo-wrap { display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px; background: #111114; border: 1px solid #27272a; flex-shrink: 0; }
+  .brand-logo-svg { width: 34px; height: 34px; display: block; }
+  .brand-title { margin: 0; font-size: 17px; font-weight: 700; color: #ffffff; }
+  .brand-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: #cbd5e1; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
+  .topbar .pill { background: #18181b; border-color: #3f3f46; color: #f8fafc; }
+  .topbar .pill.cycle { background: rgba(15,118,110,0.22); border-color: rgba(45,212,191,0.45); color: #99f6e4; }
+  .topbar .pill.ok { background: rgba(21,128,61,0.22); border-color: rgba(74,222,128,0.4); color: #86efac; }
+  .topbar .pill.warn { background: rgba(217,119,6,0.22); border-color: rgba(251,191,36,0.45); color: #fcd34d; }
+  .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .nav-bar { max-width: 1320px; margin: 0 auto; padding: 0 16px 10px; display: flex; gap: 6px; overflow-x: auto; }
+  .tab-btn { appearance: none; border: 1px solid transparent; background: transparent; color: #d4d4d8; font-weight: 600; font-size: 13.5px; padding: 8px 14px; border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
+  .tab-btn.active { background: #ffffff; color: #09090b; }
+  .badge-count { background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+  .container { max-width: 1320px; margin: 0 auto; padding: 18px 16px 36px; }
+  .view-section { display: none; }
+  .view-section.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+  .card + .card { margin-top: 16px; }
+  .card-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .card-title { margin: 0; font-size: 16px; font-weight: 700; }
+  .card-desc { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 980px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 720px) { .grid-2, .grid-4 { grid-template-columns: 1fr; } }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 15px 16px; box-shadow: var(--shadow); }
+  .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+  .kpi-value { margin-top: 6px; font-size: 22px; font-weight: 800; }
+  .kpi-sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12.5px; font-weight: 600; }
+  .field input, .field select, .field textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; color: var(--text); font-size: 13.5px; font-family: inherit; }
+  .btn { appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; padding: 8px 13px; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .topbar .btn { background: #18181b; border-color: #3f3f46; color: #ffffff; }
   .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
   .btn-success { background: var(--success); border-color: var(--success); color: #fff; }
-  .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .kpi { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
-  .kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
-  .nav { display: flex; gap: 8px; flex-wrap: wrap; max-width: 1320px; margin: 10px auto 0; }
-  .tab { border: 1px solid #3f3f46; background: #18181b; color: #e4e4e7; padding: 7px 13px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-  .tab.active { background: #fff; color: #09090b; }
-  .section { display: none; }
-  .section.active { display: block; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-  th { background: var(--surface-2); }
+  .btn-danger-soft { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .badge-ok { background: var(--success-soft); color: var(--success); border: 1px solid #bbf7d0; }
+  .badge-rubro { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+  .badge-leader { background: var(--leader-soft); color: var(--leader); border: 1px solid #fde68a; }
+  .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--surface-2); font-weight: 700; color: #334155; font-size: 12px; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .alert-info { background: #f0fdfa; border: 1px solid #99f6e4; color: #0f766e; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 13.5px; }
-  .alert-err { background: var(--danger-soft); border: 1px solid #fecaca; color: var(--danger); padding: 10px 12px; border-radius: 8px; margin-top: 10px; font-size: 13px; }
-  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
-  input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13.5px; }
-  .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #09090b; padding: 18px; }
-  .auth-card { background: #fff; border-radius: 16px; padding: 24px; width: 100%; max-width: 420px; }
-  .pill { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #18181b; color: #e2e8f0; border: 1px solid #3f3f46; }
+  .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 1024px) { .calendar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .calendar-grid { grid-template-columns: 1fr; } }
+  .cal-head { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 4px 0; }
+  @media (max-width: 1024px) { .cal-head { display: none; } }
+  .day-card { border: 1px solid var(--border); border-radius: 10px; padding: 8px; background: #fff; display: flex; flex-direction: column; gap: 6px; min-height: 112px; }
+  .day-card.holiday { background: #fef2f2; border-color: #fecaca; }
+  .day-card.editing { border-color: var(--primary); box-shadow: inset 0 0 0 1px rgba(15, 118, 110, 0.25); }
+  .day-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; }
+  .day-mode-btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 6px; font-size: 10px; font-weight: 700; padding: 2px 6px; cursor: pointer; }
+  .shift-chip { border: 1px solid rgba(15,23,42,0.12); border-radius: 8px; padding: 6px 8px; font-size: 11.5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; }
+  .shift-chip.empty-slot { background: #f8fafc; border-style: dashed; color: var(--muted); }
+  .shift-chip.has-change { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .shift-chip.readonly { cursor: default; }
+  .shift-time { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 5px; background: rgba(255,255,255,0.85); flex-shrink: 0; }
+  .brand-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .brand-legend-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #0f172a; border: 1px solid rgba(15,23,42,0.1); }
+  .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; }
+  .chip button { border: none; background: none; color: var(--danger); font-weight: 700; cursor: pointer; padding: 0 2px; }
+  .bar-row { margin-bottom: 10px; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; gap: 8px; }
+  .bar-track { height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.25s ease; }
+  .bar-fill.alt { background: var(--accent); }
+  .bar-fill.leader { background: #b45309; }
+  .whatsapp-preview { background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; color: #0f172a; }
+  .modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(9,9,11,0.72); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal-box { background: #fff; color: var(--text); border-radius: 14px; max-width: 480px; width: 100%; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.32); }
+  .error-box { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; font-weight: 600; }
+  .toast { position: fixed; bottom: 18px; right: 18px; z-index: 90; background: #09090b; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.2s ease; }
+  .toast.show { opacity: 1; }
+  .mt-3 { margin-top: 12px; }
+  .mt-4 { margin-top: 16px; }
+  .muted { color: var(--muted); }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .site-footer { max-width: 1320px; margin: 28px auto 0; padding: 18px 16px; border-top: 1px solid var(--border); text-align: center; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .auth-gate-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(circle at top, #18181b 0%, #09090b 70%); }
+  .auth-gate-card { width: 100%; max-width: 430px; background: #ffffff; border-radius: 16px; padding: 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+  .shift-picker-menu { position: fixed; z-index: 95; min-width: 240px; max-width: 300px; max-height: 300px; overflow-y: auto; background: #ffffff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22); padding: 6px; }
+  .shift-picker-header { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 8px 6px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+  .shift-picker-item { width: 100%; appearance: none; border: none; background: transparent; text-align: left; padding: 7px 9px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .shift-picker-item:hover { background: var(--surface-2); }
+  .shift-picker-item.active { background: var(--primary-soft); color: var(--primary); }
+  .shift-picker-item.clear-item { color: var(--danger); border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
+  .trend-chart-wrap { width: 100%; overflow-x: auto; padding: 6px 0 2px; }
+  .trend-svg { width: 100%; min-width: 520px; height: 220px; display: block; }
+  @media print { .topbar, .nav-bar, .toast, .modal-backdrop { display: none !important; } body { background: #fff; } }
 </style>
 </head>
 <body>
-<div id="authScreen" class="auth-wrap">
-  <div class="auth-card">
-    <h2 style="margin:0 0 6px;">Valles y Estrellas</h2>
-    <p style="margin:0 0 14px;color:#64748b;font-size:13px;">Inicia sesión para cargar ventas desde <code>ventas_diarias</code>.</p>
-    <form id="loginForm">
-      <div style="margin-bottom:10px;"><label>Correo</label><input id="loginEmail" type="email" required /></div>
-      <div style="margin-bottom:12px;"><label>Contraseña</label><input id="loginPass" type="password" required /></div>
-      <button class="btn btn-primary" style="width:100%;" type="submit">Entrar</button>
-      <div id="loginErr" class="alert-err" style="display:none;"></div>
+
+<div id="authGateScreen" class="auth-gate-screen">
+  <div class="auth-gate-card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+      <div class="brand-logo-wrap" style="background:#09090b;">
+        <svg class="brand-logo-svg" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="46" height="46" rx="11" fill="#141418" stroke="#f59e0b" stroke-width="1.4"/>
+          <polygon points="15,9 16.4,12.2 19.8,12.5 17.2,14.7 18,18 15,16.2 12,18 12.8,14.7 10.2,12.5 13.6,12.2" fill="#fbbf24"/>
+          <polygon points="31,8 32.1,10.5 34.8,10.7 32.7,12.5 33.4,15.1 31,13.7 28.6,15.1 29.3,12.5 27.2,10.7 29.9,10.5" fill="#ffffff"/>
+        </svg>
+        <span style="font-weight:700;font-size:14px;color:#fff;">Valles y Estrellas</span>
+      </div>
+      <div>
+        <h2 class="card-title" style="font-size:18px;">Iniciar sesión</h2>
+        <p class="card-desc" style="margin:0;">Acceso con Supabase Auth</p>
+      </div>
+    </div>
+    <form id="authForm" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="field"><label for="authEmailInput">Correo electrónico</label><input id="authEmailInput" type="email" required placeholder="grupo@vallesyestrellas.cl" autocomplete="username" /></div>
+      <div class="field"><label for="authPasswordInput">Contraseña</label><input id="authPasswordInput" type="password" required placeholder="••••••••" autocomplete="current-password" /></div>
+      <div id="authErrorBox" class="error-box" style="display:none;"></div>
+      <button type="submit" class="btn btn-primary" id="btnSubmitAuth" style="margin-top:4px;">Entrar al sistema</button>
     </form>
+    <div class="muted" style="font-size:12px;margin-top:14px;text-align:center;">Sistema Piloto · CDN La Serena · Contacto edgar.salinas@centrossercotec.cl</div>
   </div>
 </div>
 
-<div id="app" style="display:none;">
+<div id="appShell" style="display:none;">
   <header class="topbar">
     <div class="topbar-inner">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <strong>Valles y Estrellas</strong>
-        <span class="pill" id="userBadge"></span>
-        <span class="pill" id="cycleBadge">CICLO-DIC26-MAR27</span>
-        <span class="pill" id="syncStatus">Listo</span>
+      <div class="brand-block">
+        <div class="brand-logo-wrap">
+          <svg class="brand-logo-svg" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <rect x="1" y="1" width="46" height="46" rx="11" fill="#141418" stroke="#f59e0b" stroke-width="1.4"/>
+            <polygon points="15,9 16.4,12.2 19.8,12.5 17.2,14.7 18,18 15,16.2 12,18 12.8,14.7 10.2,12.5 13.6,12.2" fill="#fbbf24"/>
+            <polygon points="31,8 32.1,10.5 34.8,10.7 32.7,12.5 33.4,15.1 31,13.7 28.6,15.1 29.3,12.5 27.2,10.7 29.9,10.5" fill="#ffffff"/>
+          </svg>
+          <span style="font-weight:700;font-size:15px;">Valles y Estrellas</span>
+        </div>
+        <div>
+          <h1 class="brand-title">Gestión de Ciclos, Turnos y Ventas</h1>
+          <div class="brand-sub">
+            <span class="pill cycle" id="headerCycleBadge">CICLO-DIC26-MAR27</span>
+            <span class="pill ok" id="headerAuthBadge">Sesión activa</span>
+            <span class="pill warn" id="headerSyncBadge">Nube: pendiente</span>
+          </div>
+        </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <select id="cycleSelect" style="width:auto;background:#18181b;color:#fff;border-color:#3f3f46;"></select>
-        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#e2e8f0;">
-          <input type="checkbox" id="allCyclesToggle" style="width:auto;" /> Ver todos los ciclos
-        </label>
-        <button class="btn btn-primary" id="btnReloadSales" type="button">Traer ventas_diarias</button>
-        <button class="btn" id="btnExportCsv" type="button">Exportar CSV</button>
-        <button class="btn btn-danger" id="btnLogout" type="button">Cerrar sesión</button>
+      <div class="topbar-actions">
+        <button class="btn btn-sm" id="btnAutoSaveToggle" type="button" aria-pressed="false">Auto-guardado: OFF</button>
+        <button class="btn btn-sm" id="btnSyncNow" type="button">Sincronizar</button>
+        <button class="btn btn-sm" id="btnSignOutAuth" type="button">Cerrar sesión</button>
       </div>
     </div>
-    <nav class="nav">
-      <button class="tab active" data-tab="pos">Ventas (POS)</button>
-      <button class="tab" data-tab="analytics">Analítica por Emprendedor</button>
-      <button class="tab" data-tab="shifts">Turnos</button>
+    <nav class="nav-bar">
+      <button class="tab-btn active" data-tab="pos" type="button">Registro de Ventas (POS)</button>
+      <button class="tab-btn" data-tab="shifts" type="button">Calendario y Turnos</button>
+      <button class="tab-btn" data-tab="analytics" type="button">Analítica e Informes</button>
+      <button class="tab-btn" data-tab="admin" type="button">Módulo Administrador <span class="badge-count" id="pendingBadgeCount" style="display:none;">0</span></button>
     </nav>
   </header>
 
   <main class="container">
-    <div class="alert-info" id="diagBanner">
-      Conectado a Supabase. Al iniciar sesión se consultan <code>ventas_diarias</code>, <code>emprendedores</code> y <code>turnos_mensuales</code>.
-    </div>
+    <section id="view-pos" class="view-section active">
+      <div class="grid-4">
+        <div class="kpi"><div class="kpi-label">Ventas del Ciclo</div><div class="kpi-value" id="kpiCycleSales">$0</div><div class="kpi-sub" id="kpiCycleTxCount">0 registros</div></div>
+        <div class="kpi"><div class="kpi-label">Ventas Hoy</div><div class="kpi-value" id="kpiTodaySales">$0</div><div class="kpi-sub" id="kpiTodayBreakdown">AM: $0 · PM: $0</div></div>
+        <div class="kpi"><div class="kpi-label">Emprendedores</div><div class="kpi-value" id="kpiActiveBrands">0</div><div class="kpi-sub" id="kpiLeaderName">Líder: —</div></div>
+        <div class="kpi"><div class="kpi-label">Estado de Turnos</div><div class="kpi-value" id="kpiShiftStatus" style="font-size:17px;">Turnos validados</div><div class="kpi-sub" id="kpiPendingShiftsSub">0 pendientes</div></div>
+      </div>
 
-    <div class="grid-4">
-      <div class="kpi"><div style="font-size:12px;color:#64748b;">Registros en ventas_diarias</div><div class="kpi-val" id="kpiCount">0</div></div>
-      <div class="kpi"><div style="font-size:12px;color:#64748b;">Monto total</div><div class="kpi-val" id="kpiSum">$0</div></div>
-      <div class="kpi"><div style="font-size:12px;color:#64748b;">Tickets / Boletas</div><div class="kpi-val" id="kpiTickets">0</div></div>
-      <div class="kpi"><div style="font-size:12px;color:#64748b;">Emprendedores</div><div class="kpi-val" id="kpiBrands">0</div></div>
-    </div>
+      <div class="grid-2 mt-4">
+        <div class="card" id="posSaleCard">
+          <div class="card-header"><div><h2 class="card-title">Registrar Venta Diaria</h2><p class="card-desc">Guarda ventas en Supabase y caché local.</p></div></div>
+          <form id="saleForm" class="form-grid">
+            <div class="field"><label for="saleDate">Fecha</label><input type="date" id="saleDate" required /></div>
+            <div class="field"><label for="saleShift">Jornada</label><select id="saleShift"><option value="AM">AM</option><option value="PM">PM</option></select></div>
+            <div class="field"><label for="saleBrand">Emprendedor</label><select id="saleBrand" required></select></div>
+            <div class="field"><label for="saleAmount">Monto ($)</label><input type="number" id="saleAmount" min="1" required placeholder="45000" /></div>
+            <div class="field"><label for="saleItems">Tickets / Ítems</label><input type="number" id="saleItems" min="1" value="1" required /></div>
+            <div class="field"><label for="saleNote">Observación</label><input type="text" id="saleNote" placeholder="Ej: Cierre caja" /></div>
+            <div class="field" style="grid-column:1/-1;align-items:flex-end;"><button class="btn btn-primary" type="submit">Guardar Venta</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><h2 class="card-title">Emprendedores del Ciclo</h2><p class="card-desc">Consolidado de facturación por marca y rubro.</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Emprendedor</th><th>Rubro</th><th class="num">Total Ciclo</th></tr></thead><tbody id="posBrandRosterBody"></tbody></table></div>
+        </div>
+      </div>
 
-    <section id="tab-pos" class="section active">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-          <h3 style="margin:0;">Detalle de Ventas (<code>ventas_diarias</code>)</h3>
+      <div class="card mt-4">
+        <div class="card-header">
+          <div><h2 class="card-title">Historial de Ventas</h2><p class="card-desc">Filtra por emprendedor o jornada.</p></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="filterBrand" placeholder="Filtrar emprendedor..." style="width:190px;" />
-            <input id="filterDate" type="date" style="width:auto;" />
+            <select id="posFilterBrand" class="btn btn-sm"><option value="">Todos los emprendedores</option></select>
+            <select id="posFilterShift" class="btn btn-sm"><option value="">AM y PM</option><option value="AM">Solo AM</option><option value="PM">Solo PM</option></select>
           </div>
         </div>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Jornada</th>
-                <th>Ciclo</th>
-                <th>Emprendedor</th>
-                <th class="num">Tickets</th>
-                <th class="num">Monto</th>
-                <th>Nota / Producto</th>
-              </tr>
-            </thead>
-            <tbody id="salesBody"></tbody>
-          </table>
+        <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Jornada</th><th>Emprendedor</th><th>Rubro</th><th>Nota</th><th class="num">Tickets</th><th class="num">Monto</th><th>Acción</th></tr></thead><tbody id="salesTableBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="view-shifts" class="view-section">
+      <div class="card" id="shiftsControlsCard">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Calendario y Turnos del Mes</h2>
+            <p class="card-desc" id="shiftsModeDesc">Modo lectura. Presiona "Editar turnos" para asignar 1 o 2 empresas por día.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;" id="shiftsActionBar">
+            <button class="btn btn-sm btn-primary" id="btnStartShiftEdit" type="button">Editar turnos</button>
+            <button class="btn btn-sm" id="btnCancelShiftEdit" type="button" style="display:none;">Descartar</button>
+            <button class="btn btn-sm btn-success" id="btnSaveShiftChanges" type="button" style="display:none;">Guardar cambios</button>
+            <button class="btn btn-sm" id="btnToggleManualShiftEdit" type="button" aria-pressed="false">Edición manual</button>
+            <button class="btn btn-sm" id="btnOpenQuickAssignShift" type="button">+ Turno manual</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label for="shiftMonthFilter">Mes a visualizar</label><select id="shiftMonthFilter"></select></div>
+          <div class="field"><label for="shiftModeSelect">Modo de distribución</label><select id="shiftModeSelect"><option value="half_day">Media jornada (AM/PM equitativo)</option><option value="daily">Distribución diaria</option></select></div>
+          <div class="field"><label for="holidayDateInput">Feriado irrenunciable</label><div style="display:flex;gap:6px;"><input type="date" id="holidayDateInput" /><button type="button" class="btn btn-sm" id="btnAddHoliday">+ Agregar</button></div></div>
+          <div class="field" style="justify-content:flex-end;"><label>&nbsp;</label><button type="button" class="btn btn-primary" id="btnGenerateShifts">Generar / Reasignar</button></div>
+        </div>
+        <div class="mt-3"><div class="small"><strong>Feriados registrados:</strong></div><div id="holidaysList" class="chip-list"></div></div>
+      </div>
+
+      <div class="card mt-4">
+        <div class="card-header">
+          <div><h2 class="card-title">Calendario de Turnos (AM / PM)</h2><p class="card-desc" id="calendarHintDesc">Colores pasteles por emprendedor · Activa "Editar turnos" para modificar 1 o 2 jornadas por día.</p></div>
+        </div>
+        <div class="brand-legend" id="brandColorLegend"></div>
+        <div class="calendar-grid">
+          <div class="cal-head">Lun</div><div class="cal-head">Mar</div><div class="cal-head">Mié</div><div class="cal-head">Jue</div><div class="cal-head">Vie</div><div class="cal-head">Sáb</div><div class="cal-head">Dom</div>
+        </div>
+        <div class="calendar-grid mt-3" id="calendarGridBody"></div>
+      </div>
+
+      <div class="card mt-4">
+        <h2 class="card-title">Cumplimiento de Turnos por Emprendedor</h2>
+        <div class="table-wrap mt-3">
+          <table><thead><tr><th>Emprendedor</th><th>Rubro</th><th class="num">Asignados</th><th class="num">AM / PM</th><th class="num">Cumplidos</th><th class="num">% Cumplimiento</th></tr></thead><tbody id="shiftComplianceBody"></tbody></table>
         </div>
       </div>
     </section>
 
-    <section id="tab-analytics" class="section">
+    <section id="view-analytics" class="view-section">
       <div class="card">
-        <h3 style="margin-top:0;">Resumen por Emprendedor</h3>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr><th>Emprendedor</th><th class="num">Registros</th><th class="num">Tickets</th><th class="num">Total Ventas</th></tr>
-            </thead>
-            <tbody id="analyticsBody"></tbody>
-          </table>
+        <div class="card-header">
+          <div><h2 class="card-title">Filtros y Exportación Analítica</h2><p class="card-desc">Consulta por ciclo, agrupación temporal y rango de fechas.</p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="btnAnalyticsCsv">Exportar CSV</button>
+            <button type="button" class="btn btn-sm" id="btnAnalyticsPdf">Imprimir / PDF</button>
+          </div>
         </div>
+        <div class="form-grid">
+          <div class="field"><label for="analyticsCycleSelect">Ciclo</label><select id="analyticsCycleSelect"></select></div>
+          <div class="field"><label for="analyticsGranularity">Agrupación</label><select id="analyticsGranularity"><option value="daily">Diaria</option><option value="weekly">Semanal</option><option value="monthly" selected>Mensual</option><option value="period">Período</option></select></div>
+          <div class="field"><label for="analyticsFromDate">Desde</label><input type="date" id="analyticsFromDate" /></div>
+          <div class="field"><label for="analyticsToDate">Hasta</label><input type="date" id="analyticsToDate" /></div>
+        </div>
+      </div>
+      <div class="grid-4 mt-4">
+        <div class="kpi"><div class="kpi-label">Total Filtrado</div><div class="kpi-value" id="anTotalSales">$0</div><div class="kpi-sub" id="anRangeLabel">Todo el ciclo</div></div>
+        <div class="kpi"><div class="kpi-label">Ticket Promedio</div><div class="kpi-value" id="anAvgTicket">$0</div><div class="kpi-sub" id="anTicketsSub">0 tickets</div></div>
+        <div class="kpi"><div class="kpi-label">AM vs PM</div><div class="kpi-value" id="anAmPmSplit" style="font-size:17px;">0% / 0%</div><div class="kpi-sub" id="anAmPmAmounts">AM: $0 · PM: $0</div></div>
+        <div class="kpi"><div class="kpi-label">Top Emprendedor</div><div class="kpi-value" id="anTopBrand" style="font-size:17px;">—</div><div class="kpi-sub" id="anTopBrandAmount">$0</div></div>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><div><h3 class="card-title">Evolución de Ventas (Tendencia)</h3><p class="card-desc" id="trendSubtitle">Tendencia diaria por fecha.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;" id="trendHighlightsBadges"></div></div>
+        <div class="trend-chart-wrap" id="trendChartContainer"></div>
+      </div>
+      <div class="grid-2 mt-4">
+        <div class="card"><h3 class="card-title">Ventas por Emprendedor</h3><div id="brandBarsContainer" class="mt-3"></div></div>
+        <div class="card"><h3 class="card-title">Ventas por Rubro</h3><div id="rubroBarsContainer" class="mt-3"></div></div>
+      </div>
+      <div class="grid-2 mt-4">
+        <div class="card"><h3 class="card-title">Resumen Analítico por Emprendedor</h3><div class="table-wrap mt-3"><table><thead><tr><th>Emprendedor</th><th>Rubro</th><th class="num">Total</th><th class="num">Ticket Prom.</th></tr></thead><tbody id="analyticsBody"></tbody></table></div></div>
+        <div class="card"><div class="flex-between"><h3 class="card-title">Resumen para WhatsApp</h3><button type="button" class="btn btn-sm btn-success" id="btnCopyWhatsapp">Copiar</button></div><div class="whatsapp-preview mt-3" id="whatsappPreviewBox"></div></div>
       </div>
     </section>
 
-    <section id="tab-shifts" class="section">
+    <section id="view-admin" class="view-section">
       <div class="card">
-        <h3 style="margin-top:0;">Turnos (<code>turnos_mensuales</code>)</h3>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead><tr><th>Ciclo</th><th>Fecha</th><th>Jornada</th><th>Emprendedor</th></tr></thead>
-            <tbody id="shiftsBody"></tbody>
-          </table>
+        <div class="card-header">
+          <div><h2 class="card-title">Gestión de Ciclos (Grupos) y Exportación Consolidada</h2></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="adminReportCycleSelect" class="btn btn-sm"></select>
+            <button type="button" class="btn btn-sm btn-primary" id="btnExportCyclePdf">Informe PDF</button>
+            <button type="button" class="btn btn-sm" id="btnExportCycleWord">Informe Word (.doc)</button>
+            <button type="button" class="btn btn-sm" id="btnExportCycleExcel">Informe Excel (.csv)</button>
+          </div>
         </div>
+        <form id="createCycleForm" class="form-grid">
+          <div class="field"><label for="newCycleCode">Código Ciclo / Grupo</label><input id="newCycleCode" type="text" required placeholder="CICLO-ABR27-JUL27" /></div>
+          <div class="field"><label for="newCycleStart">Fecha Inicio</label><input id="newCycleStart" type="date" required /></div>
+          <div class="field"><label for="newCycleEnd">Fecha Término</label><input id="newCycleEnd" type="date" required /></div>
+          <div class="field"><label for="newCycleStatus">Estado</label><select id="newCycleStatus"><option value="Activo">Activo</option><option value="Cerrado (Histórico)">Cerrado (Histórico)</option></select></div>
+          <div class="field" style="justify-content:flex-end;"><label>&nbsp;</label><button type="submit" class="btn btn-primary">Crear Ciclo</button></div>
+        </form>
+        <div class="table-wrap mt-4"><table><thead><tr><th>Ciclo / Grupo</th><th>Periodo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="adminCyclesBody"></tbody></table></div>
       </div>
+      <div class="card mt-4"><h2 class="card-title">Emprendedores, Rubro y Líder</h2><form id="brandForm" class="form-grid mt-3"><div class="field"><label for="brandNameInput">Nombre / Marca</label><input id="brandNameInput" type="text" required /></div><div class="field"><label for="brandRubroInput">Rubro</label><input id="brandRubroInput" type="text" required /></div><div class="field"><label for="brandLeaderSelect">Rol</label><select id="brandLeaderSelect"><option value="false">Emprendedor/a</option><option value="true">Líder del Grupo</option></select></div><div class="field" style="justify-content:flex-end;"><label>&nbsp;</label><button class="btn btn-primary" type="submit">+ Agregar</button></div></form><div class="table-wrap mt-3"><table><thead><tr><th>Emprendedor</th><th>Rubro</th><th>Rol</th><th>Acción</th></tr></thead><tbody id="adminBrandsBody"></tbody></table></div></div>
     </section>
   </main>
+
+  <footer class="site-footer">Sistema Piloto · CDN La Serena · Contacto edgar.salinas@centrossercotec.cl</footer>
 </div>
+
+<div id="confirmShiftsSaveModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="flex-between"><h3 class="card-title">Confirmar cambios de turnos</h3><button type="button" class="btn btn-sm" id="btnCloseConfirmShiftsModal">✕</button></div>
+    <p class="card-desc mt-3">Esto sobrescribirá la distribución de turnos del mes seleccionado en Supabase y actualizará las sesiones de Admin, Líder y Grupo.</p>
+    <div id="shiftsDiffSummary" class="whatsapp-preview mt-3"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+      <button type="button" class="btn" id="btnCancelConfirmShifts">Cancelar</button>
+      <button type="button" class="btn btn-success" id="btnConfirmSaveShifts">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
 
 <script>
 (function () {
   const SUPABASE_URL = "https://vlbxriszhwvgepvziiiv.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_LY2IYxqourgQmRkzwaB9rA_pZVVWhTE";
-  const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
+  const STORAGE_KEY = "valles_estrellas_state_v4";
+  const PASTELS = ["#e0f2fe", "#dcfce7", "#ffedd5", "#f3e8ff", "#fef9c3", "#fce7f3"];
 
-  const state = {
-    activeCycle: "CICLO-DIC26-MAR27",
-    cycles: [],
-    brandsMap: new Map(),
-    sales: [],
-    shifts: []
+  const authClient = (window.supabase && window.supabase.createClient)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+    : null;
+
+  let authUser = null, authRole = "guest", syncInFlight = false;
+  let shiftEditActive = false, shiftDraftMap = null, shiftsRealtimeChannel = null, activeShiftPickerEl = null;
+
+  const defaultState = {
+    activeCycleCode: "CICLO-DIC26-MAR27",
+    cycles: [{ code: "CICLO-DIC26-MAR27", startDate: "2026-12-01", endDate: "2027-03-31", status: "Activo", mode: "half_day", holidays: ["2026-12-25", "2027-01-01"], isActive: true }],
+    brands: [], sales: [], shifts: []
   };
 
-  const money = n => "$" + Math.round(Number(n) || 0).toLocaleString("es-CL");
+  function parseISO(s) { const [y, m, d] = String(s || "2026-12-01").split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); }
+  function toISO(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function money(n) { return "$" + Math.round(Number(n) || 0).toLocaleString("es-CL"); }
+  function escapeHtml(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function toast(msg) { const el = document.getElementById("toast"); if (!el) return; el.textContent = msg; el.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2600); }
+  function saveLocalBackup() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+  function loadLocalBackup() { try { const r = localStorage.getItem(STORAGE_KEY); return r ? Object.assign(JSON.parse(JSON.stringify(defaultState)), JSON.parse(r)) : JSON.parse(JSON.stringify(defaultState)); } catch (e) { return JSON.parse(JSON.stringify(defaultState)); } }
+  let state = loadLocalBackup();
 
-  function setStatus(msg) {
-    const el = document.getElementById("syncStatus");
-    if (el) el.textContent = msg;
+  function resolveRole(u) { const r = String((u && u.user_metadata && u.user_metadata.role) || "lector").toLowerCase(); return r === "admin" ? "admin" : (r === "lider" || r === "leader" || r === "group") ? "lider" : "lector"; }
+  function isAdmin() { return authRole === "admin"; }
+  function canWriteOperational() { return authRole === "admin" || authRole === "lider"; }
+  function getCycleBrands(code) { return state.brands.filter(b => b.cycleCode === code); }
+  function brandById(id) { return state.brands.find(b => b.id === id) || { id: "", name: id || "Sin asignar", rubro: "—" }; }
+
+  function closeShiftPickerDropdown() { if (activeShiftPickerEl && activeShiftPickerEl.parentNode) activeShiftPickerEl.parentNode.removeChild(activeShiftPickerEl); activeShiftPickerEl = null; }
+  document.addEventListener("click", (ev) => { if (activeShiftPickerEl && !activeShiftPickerEl.contains(ev.target)) closeShiftPickerDropdown(); });
+
+  function getSelectedMonthKey() {
+    const sel = document.getElementById("shiftMonthFilter");
+    if (sel && sel.value) return sel.value;
+    const c = state.cycles.find(x => x.code === state.activeCycleCode);
+    return (c && c.startDate ? c.startDate : toISO(new Date())).slice(0, 7);
+  }
+  function buildMonthDraftMap(cycleCode, monthKey) {
+    const map = new Map();
+    state.shifts.filter(s => s.cycleCode === cycleCode && String(s.date || "").startsWith(monthKey + "-")).forEach(s => map.set(`${s.date}__${s.shift}`, s.brandId || ""));
+    return map;
+  }
+  function updateShiftEditToolbarUI() {
+    const canEdit = canWriteOperational();
+    document.getElementById("btnStartShiftEdit").style.display = canEdit && !shiftEditActive ? "inline-flex" : "none";
+    document.getElementById("btnCancelShiftEdit").style.display = canEdit && shiftEditActive ? "inline-flex" : "none";
+    document.getElementById("btnSaveShiftChanges").style.display = canEdit && shiftEditActive ? "inline-flex" : "none";
+    document.getElementById("shiftsModeDesc").textContent = !canEdit ? "Modo lectura." : shiftEditActive ? "Editando mes: asigna 1 o 2 empresas por día (AM/PM) y presiona Guardar cambios." : 'Modo lectura. Presiona "Editar turnos" para asignar 1 o 2 empresas por día.';
   }
 
-  async function loadCyclesAndBrands(user) {
-    if (!sb) return;
-    const { data: cyclesRows } = await sb.from("ciclos").select("*").order("start_date", { ascending: false });
-    if (Array.isArray(cyclesRows) && cyclesRows.length) {
-      state.cycles = cyclesRows.map(c => c.code);
-      const active = cyclesRows.find(c => c.is_active);
-      const metaCycle = user && user.user_metadata && user.user_metadata.cycle_code;
-      state.activeCycle = metaCycle || (active && active.code) || cyclesRows[0].code;
-    } else if (!state.cycles.includes(state.activeCycle)) {
-      state.cycles = [state.activeCycle];
+  function openDraftSlotPicker(anchorEl, isoDate, period) {
+    if (!canWriteOperational() || !shiftEditActive || !shiftDraftMap) return;
+    closeShiftPickerDropdown();
+    const brands = getCycleBrands(state.activeCycleCode);
+    const key = `${isoDate}__${period}`;
+    const currentId = shiftDraftMap.get(key) || "";
+    const menu = document.createElement("div");
+    menu.className = "shift-picker-menu";
+    menu.innerHTML = `<div class="shift-picker-header">${isoDate} · ${period}</div>` +
+      brands.map((b, i) => `<button type="button" class="shift-picker-item ${b.id === currentId ? "active" : ""}" data-pick-brand="${b.id}"><span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PASTELS[i % PASTELS.length]};margin-right:6px;"></span>${escapeHtml(b.name)}</span><span class="muted">${b.id === currentId ? "✓" : escapeHtml(b.rubro)}</span></button>`).join("") +
+      `<button type="button" class="shift-picker-item clear-item" data-pick-brand="">Sin asignar (vaciar jornada)</button>`;
+    document.body.appendChild(menu);
+    activeShiftPickerEl = menu;
+    const rect = anchorEl.getBoundingClientRect();
+    menu.style.left = Math.max(12, Math.min(rect.left, window.innerWidth - 260)) + "px";
+    menu.style.top = Math.max(12, Math.min(rect.bottom + 6, window.innerHeight - 260)) + "px";
+    menu.querySelectorAll("[data-pick-brand]").forEach(btn => btn.addEventListener("click", (e) => {
+      e.stopPropagation(); shiftDraftMap.set(key, btn.dataset.pickBrand || ""); closeShiftPickerDropdown(); renderAll();
+    }));
+  }
+
+  async function overwriteMonthShiftsCloud(cycleCode, monthKey, rows) {
+    if (!authClient || !authUser || !canWriteOperational()) return;
+    const startIso = `${monthKey}-01`, [yy, mm] = monthKey.split("-").map(Number), endIso = toISO(new Date(yy, mm, 0));
+    const { error: delErr } = await authClient.from("turnos_mensuales").delete().eq("cycle_code", cycleCode).gte("date", startIso).lte("date", endIso);
+    if (delErr) throw delErr;
+    if (rows.length) {
+      const nowIso = new Date().toISOString();
+      const { error: upErr } = await authClient.from("turnos_mensuales").upsert(rows.map(sh => ({
+        cycle_code: cycleCode, date: sh.date, shift: sh.shift, brand_id: sh.brandId || null, draft_brand_id: null, pending_brand_id: null, updated_at: nowIso
+      })), { onConflict: "cycle_code,date,shift" });
+      if (upErr) throw upErr;
     }
-
-    const sel = document.getElementById("cycleSelect");
-    sel.innerHTML = state.cycles.map(code => `<option value="${code}">${code}</option>`).join("");
-    sel.value = state.activeCycle;
-    document.getElementById("cycleBadge").textContent = state.activeCycle;
-
-    const { data: empRows } = await sb.from("emprendedores").select("*");
-    state.brandsMap.clear();
-    (empRows || []).forEach(b => state.brandsMap.set(String(b.id), b.name || b.id));
   }
 
-  async function fetchVentasDiarias() {
-    if (!sb) return;
-    setStatus("Consultando ventas_diarias...");
-    const allCycles = document.getElementById("allCyclesToggle").checked;
-    const code = document.getElementById("cycleSelect").value || state.activeCycle;
-    state.activeCycle = code;
-    document.getElementById("cycleBadge").textContent = allCycles ? "TODOS LOS CICLOS" : code;
-
-    let salesQuery = sb.from("ventas_diarias").select("*").order("date", { ascending: false });
-    let shiftsQuery = sb.from("turnos_mensuales").select("*").order("date", { ascending: false });
-    if (!allCycles) {
-      salesQuery = salesQuery.eq("cycle_code", code);
-      shiftsQuery = shiftsQuery.eq("cycle_code", code);
-    }
-
-    const [sRes, shRes] = await Promise.all([salesQuery, shiftsQuery]);
-    if (sRes.error) {
-      setStatus("Error RLS/consulta ventas");
-      document.getElementById("diagBanner").innerHTML =
-        `<strong>Error al leer <code>ventas_diarias</code>:</strong> ${sRes.error.message}. Revisa las políticas RLS (SELECT) en Supabase para tu usuario.`;
-      state.sales = [];
-    } else {
-      state.sales = (sRes.data || []).map(r => ({
-        date: r.date || r.fecha || "",
-        shift: r.shift || r.jornada || "AM",
-        cycleCode: r.cycle_code || "",
-        brandId: String(r.brand_id || r.empresa_id || ""),
-        amount: Number(r.amount ?? r.monto ?? 0),
-        tickets: Number(r.tickets || 1),
-        note: r.note || r.producto || ""
-      }));
-      setStatus(`OK (${state.sales.length} ventas)`);
-      document.getElementById("diagBanner").innerHTML =
-        `<strong>Conexión OK:</strong> Se cargaron <b>${state.sales.length}</b> filas desde <code>ventas_diarias</code>` +
-        (allCycles ? " (todos los ciclos)." : ` para <code>${code}</code>.`);
-    }
-
-    state.shifts = shRes.error ? [] : (shRes.data || []);
-    render();
-  }
-
-  function brandLabel(id) {
-    return state.brandsMap.get(String(id)) || id || "Sin asignar";
-  }
-
-  function render() {
-    const qBrand = (document.getElementById("filterBrand").value || "").toLowerCase().trim();
-    const qDate = document.getElementById("filterDate").value || "";
-
-    const filtered = state.sales.filter(s => {
-      const bName = brandLabel(s.brandId).toLowerCase();
-      const matchB = !qBrand || bName.includes(qBrand) || s.brandId.toLowerCase().includes(qBrand);
-      const matchD = !qDate || String(s.date).startsWith(qDate);
-      return matchB && matchD;
-    });
-
-    const totalSum = filtered.reduce((acc, r) => acc + r.amount, 0);
-    const totalTickets = filtered.reduce((acc, r) => acc + r.tickets, 0);
-    const uniqueBrands = new Set(filtered.map(r => r.brandId).filter(Boolean));
-
-    document.getElementById("kpiCount").textContent = filtered.length;
-    document.getElementById("kpiSum").textContent = money(totalSum);
-    document.getElementById("kpiTickets").textContent = totalTickets;
-    document.getElementById("kpiBrands").textContent = uniqueBrands.size;
-
-    document.getElementById("salesBody").innerHTML = filtered.map(r => `
-      <tr>
-        <td>${r.date}</td>
-        <td>${r.shift}</td>
-        <td>${r.cycleCode}</td>
-        <td><strong>${brandLabel(r.brandId)}</strong></td>
-        <td class="num">${r.tickets}</td>
-        <td class="num"><strong>${money(r.amount)}</strong></td>
-        <td>${r.note}</td>
-      </tr>
-    `).join("") || `<tr><td colspan="7" style="color:#64748b;">No hay filas en ventas_diarias para este filtro. Activa "Ver todos los ciclos" si están en otro código.</td></tr>`;
-
-    const byBrand = new Map();
-    filtered.forEach(r => {
-      const k = r.brandId || "sin_asignar";
-      const cur = byBrand.get(k) || { name: brandLabel(k), rows: 0, tickets: 0, sum: 0 };
-      cur.rows += 1;
-      cur.tickets += r.tickets;
-      cur.sum += r.amount;
-      byBrand.set(k, cur);
-    });
-    const rowsBrand = Array.from(byBrand.values()).sort((a, b) => b.sum - a.sum);
-    document.getElementById("analyticsBody").innerHTML = rowsBrand.map(b => `
-      <tr><td><strong>${b.name}</strong></td><td class="num">${b.rows}</td><td class="num">${b.tickets}</td><td class="num"><strong>${money(b.sum)}</strong></td></tr>
-    `).join("") || `<tr><td colspan="4" style="color:#64748b;">Sin datos</td></tr>`;
-
-    document.getElementById("shiftsBody").innerHTML = state.shifts.map(sh => `
-      <tr><td>${sh.cycle_code || ""}</td><td>${sh.date || ""}</td><td>${sh.shift || ""}</td><td>${brandLabel(sh.brand_id)}</td></tr>
-    `).join("") || `<tr><td colspan="4" style="color:#64748b;">Sin turnos</td></tr>`;
-  }
-
-  document.querySelectorAll(".tab").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
-      btn.classList.add("active");
-      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-    });
-  });
-
-  document.getElementById("btnReloadSales").addEventListener("click", fetchVentasDiarias);
-  document.getElementById("cycleSelect").addEventListener("change", fetchVentasDiarias);
-  document.getElementById("allCyclesToggle").addEventListener("change", fetchVentasDiarias);
-  document.getElementById("filterBrand").addEventListener("input", render);
-  document.getElementById("filterDate").addEventListener("change", render);
-
-  document.getElementById("btnExportCsv").addEventListener("click", () => {
-    const header = "fecha,jornada,ciclo,emprendedor_id,emprendedor,tickets,monto,nota\n";
-    const lines = state.sales.map(r =>
-      [r.date, r.shift, r.cycleCode, r.brandId, `"${brandLabel(r.brandId).replace(/"/g, '""')}"`, r.tickets, r.amount, `"${(r.note || "").replace(/"/g, '""')}"`].join(",")
-    );
-    const blob = new Blob([header + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "ventas_diarias.csv";
-    a.click();
-  });
-
-  document.getElementById("loginForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const errEl = document.getElementById("loginErr");
-    errEl.style.display = "none";
-    const email = document.getElementById("loginEmail").value.trim();
-    const password = document.getElementById("loginPass").value;
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) { errEl.textContent = error.message; errEl.style.display = "block"; return; }
-    document.getElementById("authScreen").style.display = "none";
-    document.getElementById("app").style.display = "block";
-    document.getElementById("userBadge").textContent = data.user.email;
-    await loadCyclesAndBrands(data.user);
-    await fetchVentasDiarias();
-  });
-
-  document.getElementById("btnLogout").addEventListener("click", async () => {
-    if (sb) await sb.auth.signOut();
-    location.reload();
-  });
-
-  if (sb) {
-    sb.auth.getSession().then(async ({ data }) => {
-      if (data && data.session && data.session.user) {
-        document.getElementById("authScreen").style.display = "none";
-        document.getElementById("app").style.display = "block";
-        document.getElementById("userBadge").textContent = data.session.user.email;
-        await loadCyclesAndBrands(data.session.user);
-        await fetchVentasDiarias();
+  async function syncFromSupabase(preferredCycleCode) {
+    if (!authClient || !authUser || syncInFlight) return;
+    syncInFlight = true;
+    try {
+      const { data: cyclesRows } = await authClient.from("ciclos").select("*").order("start_date", { ascending: false });
+      if (Array.isArray(cyclesRows) && cyclesRows.length) {
+        state.cycles = cyclesRows.map(r => ({ code: r.code, startDate: r.start_date, endDate: r.end_date, status: r.status || "Activo", mode: r.mode || "half_day", holidays: Array.isArray(r.holidays) ? r.holidays : [], isActive: Boolean(r.is_active) }));
+        const activeRow = cyclesRows.find(r => r.is_active);
+        state.activeCycleCode = preferredCycleCode || (activeRow && activeRow.code) || state.cycles[0].code;
       }
+      const code = state.activeCycleCode;
+      const [empRes, salesRes, shiftsRes] = await Promise.all([
+        authClient.from("emprendedores").select("*").eq("cycle_code", code),
+        authClient.from("ventas_diarias").select("*").eq("cycle_code", code),
+        authClient.from("turnos_mensuales").select("*").eq("cycle_code", code)
+      ]);
+      if (!empRes.error) state.brands = (empRes.data || []).map(r => ({ id: r.id, cycleCode: r.cycle_code, name: r.name, rubro: r.rubro, isLeader: Boolean(r.is_leader) }));
+      if (!salesRes.error) state.sales = (salesRes.data || []).map(r => ({ id: String(r.id), cycleCode: r.cycle_code || code, date: r.date || r.fecha || "", shift: r.shift || "AM", brandId: r.brand_id || "", amount: Number(r.amount ?? r.monto ?? 0), tickets: Number(r.tickets || 1), note: r.note || r.producto || "" }));
+      if (!shiftsRes.error && !shiftEditActive) state.shifts = (shiftsRes.data || []).map(r => ({ id: String(r.id || ("sh_" + code + "_" + r.date + "_" + r.shift)), cycleCode: code, date: r.date || r.fecha || "", shift: r.shift || r.jornada || "AM", brandId: r.brand_id || "" }));
+      saveLocalBackup();
+      document.getElementById("headerSyncBadge").textContent = "Nube: sincronizada";
+      document.getElementById("headerSyncBadge").className = "pill ok";
+    } finally { syncInFlight = false; renderAll(); }
+  }
+
+  function renderAll() {
+    const gate = document.getElementById("authGateScreen"), shell = document.getElementById("appShell");
+    if (!authUser) { gate.style.display = "flex"; shell.style.display = "none"; return; }
+    gate.style.display = "none"; shell.style.display = "block";
+    document.getElementById("headerAuthBadge").textContent = `${authRole} · ${authUser.email}`;
+    document.querySelector('.tab-btn[data-tab="admin"]').style.display = isAdmin() ? "inline-flex" : "none";
+
+    const code = state.activeCycleCode, activeCycle = state.cycles.find(c => c.code === code) || state.cycles[0], brands = getCycleBrands(code);
+    document.getElementById("headerCycleBadge").textContent = code;
+    const cycleSales = state.sales.filter(s => s.cycleCode === code), cycleShifts = state.shifts.filter(s => s.cycleCode === code);
+    const total = cycleSales.reduce((a, s) => a + Number(s.amount || 0), 0);
+    const today = toISO(new Date()), todaySales = cycleSales.filter(s => s.date === today);
+    document.getElementById("kpiCycleSales").textContent = money(total);
+    document.getElementById("kpiCycleTxCount").textContent = cycleSales.length + " registros";
+    document.getElementById("kpiTodaySales").textContent = money(todaySales.reduce((a, s) => a + Number(s.amount || 0), 0));
+    document.getElementById("kpiActiveBrands").textContent = String(brands.length);
+
+    const sel = document.getElementById("saleBrand");
+    sel.innerHTML = brands.map(b => `<option value="${b.id}">${escapeHtml(b.name)} (${escapeHtml(b.rubro)})</option>`).join("");
+    if (!document.getElementById("saleDate").value) document.getElementById("saleDate").value = today;
+
+    document.getElementById("posBrandRosterBody").innerHTML = brands.map((b, i) => {
+      const sum = cycleSales.filter(s => s.brandId === b.id).reduce((a, x) => a + Number(x.amount || 0), 0);
+      return `<tr><td><span class="badge" style="background:${PASTELS[i % PASTELS.length]};color:#0f172a;">${escapeHtml(b.name)}</span></td><td>${escapeHtml(b.rubro)}</td><td class="num"><strong>${money(sum)}</strong></td></tr>`;
+    }).join("") || `<tr><td colspan="3" class="muted">Sin emprendedores.</td></tr>`;
+
+    const fBrand = document.getElementById("posFilterBrand").value, fShift = document.getElementById("posFilterShift").value;
+    const fSales = cycleSales.filter(s => (!fBrand || s.brandId === fBrand) && (!fShift || s.shift === fShift));
+    document.getElementById("salesTableBody").innerHTML = fSales.map(s => {
+      const b = brandById(s.brandId);
+      return `<tr><td>${s.date}</td><td>${s.shift}</td><td>${escapeHtml(b.name)}</td><td>${escapeHtml(b.rubro)}</td><td>${escapeHtml(s.note || "")}</td><td class="num">${s.tickets || 1}</td><td class="num"><strong>${money(s.amount)}</strong></td><td>${canWriteOperational() ? `<button class="btn btn-sm btn-danger-soft" data-del-sale="${s.id}">Eliminar</button>` : "Lectura"}</td></tr>`;
+    }).join("") || `<tr><td colspan="8" class="muted">Sin ventas.</td></tr>`;
+
+    document.querySelectorAll("[data-del-sale]").forEach(btn => btn.addEventListener("click", async () => {
+      const id = btn.dataset.delSale;
+      if (authClient) await authClient.from("ventas_diarias").delete().eq("id", id);
+      state.sales = state.sales.filter(x => String(x.id) !== String(id));
+      saveLocalBackup(); renderAll();
+    }));
+
+    document.getElementById("brandColorLegend").innerHTML = brands.map((b, i) => `<span class="brand-legend-chip" style="background:${PASTELS[i % PASTELS.length]};">${escapeHtml(b.name)}</span>`).join("");
+    if (activeCycle) {
+      const holList = activeCycle.holidays || [];
+      document.getElementById("holidaysList").innerHTML = holList.map(h => `<span class="chip">${h}</span>`).join("") || `<span class="muted">Sin feriados.</span>`;
+      const mSel = document.getElementById("shiftMonthFilter"), prevM = mSel.value;
+      const months = []; const mCur = new Date(parseISO(activeCycle.startDate).getFullYear(), parseISO(activeCycle.startDate).getMonth(), 1);
+      while (mCur <= parseISO(activeCycle.endDate)) {
+        const key = mCur.getFullYear() + "-" + String(mCur.getMonth() + 1).padStart(2, "0");
+        months.push({ key, label: mCur.toLocaleDateString("es-CL", { month: "long", year: "numeric" }) });
+        mCur.setMonth(mCur.getMonth() + 1);
+      }
+      mSel.innerHTML = months.map(m => `<option value="${m.key}">${m.label}</option>`).join("");
+      mSel.value = months.some(m => m.key === prevM) ? prevM : (months[0] ? months[0].key : "");
+
+      const cal = document.getElementById("calendarGridBody");
+      if (mSel.value) {
+        const [yy, mm] = mSel.value.split("-").map(Number);
+        const firstDay = new Date(yy, mm - 1, 1), lastDay = new Date(yy, mm, 0), offset = (firstDay.getDay() + 6) % 7;
+        const baseMap = buildMonthDraftMap(code, mSel.value), activeMap = shiftEditActive && shiftDraftMap ? shiftDraftMap : baseMap;
+        const cards = []; for (let i = 0; i < offset; i++) cards.push("<div></div>");
+        for (let day = 1; day <= lastDay.getDate(); day++) {
+          const iso = toISO(new Date(yy, mm - 1, day)), isHol = holList.includes(iso);
+          const amId = activeMap.get(`${iso}__AM`) || "", pmId = activeMap.get(`${iso}__PM`) || "";
+          const slot = (p, bId) => {
+            const chg = shiftEditActive && (baseMap.get(`${iso}__${p}`) || "") !== bId ? "has-change" : "";
+            const ro = (!canWriteOperational() || !shiftEditActive) ? "readonly" : "";
+            if (!bId) return `<div class="shift-chip empty-slot ${chg} ${ro}" data-slot-date="${iso}" data-slot-period="${p}"><span class="shift-time">${p}</span><span>Sin asignar</span></div>`;
+            const idx = brands.findIndex(b => b.id === bId);
+            return `<div class="shift-chip ${chg} ${ro}" style="background:${PASTELS[(idx >= 0 ? idx : 0) % PASTELS.length]};" data-slot-date="${iso}" data-slot-period="${p}"><span class="shift-time">${p}</span><strong>${escapeHtml(brandById(bId).name)}</strong></div>`;
+          };
+          const modeBtn = (!isHol && canWriteOperational() && shiftEditActive) ? `<button type="button" class="day-mode-btn" data-toggle-day-mode="${iso}">${amId && pmId && amId === pmId ? "Día completo" : "2 jornadas"}</button>` : "";
+          cards.push(`<div class="day-card ${isHol ? "holiday" : ""} ${shiftEditActive ? "editing" : ""}"><div class="day-top"><span>${day}</span>${modeBtn || `<span>${isHol ? "Feriado" : iso.slice(5)}</span>`}</div>${isHol ? '<div class="muted">No laborable</div>' : slot("AM", amId) + slot("PM", pmId)}</div>`);
+        }
+        cal.innerHTML = cards.join("");
+        if (canWriteOperational() && shiftEditActive) {
+          cal.querySelectorAll("[data-slot-date]").forEach(el => el.addEventListener("click", (ev) => { ev.stopPropagation(); openDraftSlotPicker(el, el.dataset.slotDate, el.dataset.slotPeriod); }));
+          cal.querySelectorAll("[data-toggle-day-mode]").forEach(btn => btn.addEventListener("click", (ev) => {
+            ev.stopPropagation(); const iso = btn.dataset.toggleDayMode, amId = shiftDraftMap.get(`${iso}__AM`) || "", pmId = shiftDraftMap.get(`${iso}__PM`) || "";
+            if (amId && pmId && amId === pmId && brands.length > 1) shiftDraftMap.set(`${iso}__PM`, brands[(brands.findIndex(b => b.id === amId) + 1) % brands.length].id);
+            else if (amId) shiftDraftMap.set(`${iso}__PM`, amId);
+            else if (pmId) shiftDraftMap.set(`${iso}__AM`, pmId);
+            renderAll();
+          }));
+        }
+      }
+    }
+
+    document.getElementById("shiftComplianceBody").innerHTML = brands.map(b => {
+      const assigned = cycleShifts.filter(s => s.brandId === b.id);
+      const done = assigned.filter(sh => cycleSales.some(sl => sl.brandId === b.id && sl.date === sh.date && sl.shift === sh.shift)).length;
+      return `<tr><td><strong>${escapeHtml(b.name)}</strong></td><td>${escapeHtml(b.rubro)}</td><td class="num">${assigned.length}</td><td class="num">${assigned.filter(s => s.shift === "AM").length} / ${assigned.filter(s => s.shift === "PM").length}</td><td class="num">${done}</td><td class="num"><strong>${assigned.length ? Math.round((done / assigned.length) * 100) : 0}%</strong></td></tr>`;
+    }).join("") || `<tr><td colspan="6" class="muted">Sin datos.</td></tr>`;
+
+    // Analítica + gráfico SVG
+    const dayMap = new Map();
+    cycleSales.forEach(s => { const k = s.date || "Sin fecha"; dayMap.set(k, (dayMap.get(k) || 0) + Number(s.amount || 0)); });
+    const series = Array.from(dayMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    document.getElementById("anTotalSales").textContent = money(total);
+    if (series.length) {
+      const W = Math.max(680, series.length * 30 + 90), H = 220, padL = 62, padR = 24, padT = 20, padB = 38;
+      const maxV = Math.max(1, ...series.map(x => x[1]));
+      const pts = series.map((x, i) => {
+        const xPos = series.length === 1 ? padL + (W - padL - padR) / 2 : padL + (i / (series.length - 1)) * (W - padL - padR);
+        const yPos = padT + (H - padT - padB) * (1 - x[1] / maxV);
+        return `${xPos.toFixed(1)},${yPos.toFixed(1)}`;
+      }).join(" ");
+      document.getElementById("trendChartContainer").innerHTML = `<svg class="trend-svg" style="width:${W}px;" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#0f766e" stroke-width="2.5" points="${pts}" /></svg>`;
+    } else {
+      document.getElementById("trendChartContainer").innerHTML = `<p class="muted">Sin ventas para graficar.</p>`;
+    }
+
+    document.getElementById("brandBarsContainer").innerHTML = brands.map(b => {
+      const v = cycleSales.filter(s => s.brandId === b.id).reduce((a, x) => a + Number(x.amount || 0), 0);
+      return `<div class="bar-row"><div class="bar-meta"><span><strong>${escapeHtml(b.name)}</strong></span><strong>${money(v)}</strong></div><div class="bar-track"><div class="bar-fill" style="width:${total ? Math.round((v / total) * 100) : 0}%"></div></div></div>`;
+    }).join("");
+
+    document.getElementById("adminCyclesBody").innerHTML = state.cycles.map(c => `<tr><td><strong>${escapeHtml(c.code)}</strong></td><td>${c.startDate} – ${c.endDate}</td><td>${escapeHtml(c.status)}</td><td>${c.code === code ? "Activo" : ""}</td></tr>`).join("");
+    document.getElementById("adminBrandsBody").innerHTML = brands.map(b => `<tr><td><strong>${escapeHtml(b.name)}</strong></td><td>${escapeHtml(b.rubro)}</td><td>${b.isLeader ? "★ Líder" : "Emprendedor/a"}</td><td></td></tr>`).join("");
+    updateShiftEditToolbarUI();
+  }
+
+  document.getElementById("btnStartShiftEdit").addEventListener("click", () => { if (!canWriteOperational()) return; shiftEditActive = true; shiftDraftMap = buildMonthDraftMap(state.activeCycleCode, getSelectedMonthKey()); toast("Modo edición activado"); renderAll(); });
+  document.getElementById("btnCancelShiftEdit").addEventListener("click", () => { shiftEditActive = false; shiftDraftMap = null; closeShiftPickerDropdown(); toast("Cambios descartados"); renderAll(); });
+  document.getElementById("btnSaveShiftChanges").addEventListener("click", () => {
+    if (!canWriteOperational() || !shiftEditActive || !shiftDraftMap) return;
+    const mk = getSelectedMonthKey(), baseMap = buildMonthDraftMap(state.activeCycleCode, mk);
+    const diffs = [];
+    Array.from(new Set([...baseMap.keys(), ...shiftDraftMap.keys()])).sort().forEach(k => {
+      const b = baseMap.get(k) || "", a = shiftDraftMap.get(k) || "";
+      if (b !== a) diffs.push(`${k.replace("__", " ")}: ${b ? brandById(b).name : "Vacío"} -> ${a ? brandById(a).name : "Vacío"}`);
+    });
+    document.getElementById("shiftsDiffSummary").textContent = diffs.length ? `Mes: ${mk} (${diffs.length} ajuste(s))
+` + diffs.slice(0, 25).join("
+") : `Mes: ${mk} (se sobrescribirá la distribución actual del mes)`;
+    document.getElementById("confirmShiftsSaveModal").classList.add("open");
+  });
+  ["btnCloseConfirmShiftsModal", "btnCancelConfirmShifts"].forEach(id => document.getElementById(id).addEventListener("click", () => {
+    document.getElementById("confirmShiftsSaveModal").classList.remove("open");
+    if (id === "btnCancelConfirmShifts") { shiftEditActive = false; shiftDraftMap = null; closeShiftPickerDropdown(); renderAll(); }
+  }));
+  document.getElementById("btnConfirmSaveShifts").addEventListener("click", async () => {
+    const code = state.activeCycleCode, mk = getSelectedMonthKey(), rows = [];
+    shiftDraftMap.forEach((brandId, key) => { if (!brandId) return; const [date, shift] = key.split("__"); rows.push({ id: `sh_${code}_${date}_${shift}`, cycleCode: code, date, shift, brandId }); });
+    await overwriteMonthShiftsCloud(code, mk, rows);
+    state.shifts = state.shifts.filter(s => !(s.cycleCode === code && String(s.date || "").startsWith(mk + "-"))).concat(rows);
+    shiftEditActive = false; shiftDraftMap = null; saveLocalBackup();
+    document.getElementById("confirmShiftsSaveModal").classList.remove("open");
+    toast("Turnos guardados y sincronizados");
+    await syncFromSupabase(code);
+  });
+
+  document.getElementById("saleForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const row = { cycle_code: state.activeCycleCode, date: document.getElementById("saleDate").value, shift: document.getElementById("saleShift").value, brand_id: document.getElementById("saleBrand").value, amount: Number(document.getElementById("saleAmount").value) || 0, tickets: Number(document.getElementById("saleItems").value) || 1, note: document.getElementById("saleNote").value.trim() };
+    let id = "s_" + Date.now();
+    if (authClient) { const { data } = await authClient.from("ventas_diarias").insert([row]).select("id").single(); if (data && data.id) id = String(data.id); }
+    state.sales.unshift({ id, cycleCode: row.cycle_code, date: row.date, shift: row.shift, brandId: row.brand_id, amount: row.amount, tickets: row.tickets, note: row.note });
+    saveLocalBackup(); e.target.reset(); toast("Venta registrada"); renderAll();
+  });
+
+  document.getElementById("shiftMonthFilter").addEventListener("change", () => { if (shiftEditActive) shiftDraftMap = buildMonthDraftMap(state.activeCycleCode, getSelectedMonthKey()); renderAll(); });
+  ["posFilterBrand", "posFilterShift"].forEach(id => document.getElementById(id).addEventListener("change", renderAll));
+  document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+    btn.classList.add("active"); document.getElementById("view-" + btn.dataset.tab).classList.add("active"); renderAll();
+  }));
+  document.getElementById("btnSyncNow").addEventListener("click", () => syncFromSupabase(state.activeCycleCode));
+  document.getElementById("btnSignOutAuth").addEventListener("click", async () => { if (authClient) await authClient.auth.signOut(); authUser = null; authRole = "guest"; renderAll(); });
+
+  document.getElementById("authForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const errBox = document.getElementById("authErrorBox"); errBox.style.display = "none";
+    const { data, error } = await authClient.auth.signInWithPassword({ email: document.getElementById("authEmailInput").value.trim(), password: document.getElementById("authPasswordInput").value });
+    if (error) { errBox.textContent = error.message; errBox.style.display = "block"; return; }
+    authUser = data.user; authRole = resolveRole(authUser);
+    renderAll(); await syncFromSupabase();
+  });
+
+  if (authClient) {
+    authClient.auth.getSession().then(async ({ data }) => {
+      authUser = (data && data.session && data.session.user) || null;
+      authRole = resolveRole(authUser);
+      renderAll();
+      if (authUser) await syncFromSupabase();
     });
   }
 })();
