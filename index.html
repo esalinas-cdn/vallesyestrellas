@@ -1221,81 +1221,86 @@
 
     if (!toUpsert.length) return;
 
-    const buildPayload = (mode, includeUpdatedAt) => toUpsert.map(c => {
-      const base = {
+    const cycleObj = state.cycles.find(c => c.code === cycleCode) || {};
+    const buildPayload = (includeUpdatedAt) => toUpsert.map(c => {
+      const row = {
         cycle_code: cycleCode,
         date: c.date,
-        shift: c.shift
+        shift: c.shift,
+        brand_id: c.nextId
       };
-      if (includeUpdatedAt) base.updated_at = nowIso;
-      if (mode === "empresa_id") return Object.assign(base, { empresa_id: c.nextId });
-      if (mode === "brand_id") return Object.assign(base, { brand_id: c.nextId });
-      if (mode === "emprendedor_id") return Object.assign(base, { emprendedor_id: c.nextId });
-      return Object.assign(base, { brand_id: c.nextId });
+      if (cycleObj.startDate) row.fecha_inicio = cycleObj.startDate;
+      if (cycleObj.endDate) row.fecha_fin = cycleObj.endDate;
+      if (includeUpdatedAt) {
+        row.updated_at = nowIso;
+        row.actualizado_en = nowIso;
+      }
+      return row;
     });
 
-    const modesToTry = turnosSchemaMode && ["brand_id", "empresa_id", "emprendedor_id"].includes(turnosSchemaMode)
-      ? [turnosSchemaMode, "brand_id", "empresa_id", "emprendedor_id"].filter((v, i, a) => a.indexOf(v) === i)
-      : ["brand_id", "empresa_id", "emprendedor_id"];
-
     const errorsSeen = [];
-    for (const mode of modesToTry) {
-      for (const includeUpdatedAt of [true, false]) {
-        const payload = buildPayload(mode, includeUpdatedAt);
-        const { error } = await authClient
-          .from("turnos_mensuales")
-          .upsert(payload, { onConflict: "cycle_code,date,shift" });
-        if (!error) {
-          turnosSchemaMode = mode;
-          return;
-        }
-        const msg = String(error.message || "");
-        const code = error.code || "";
-        errorsSeen.push(`${mode}${includeUpdatedAt ? "" : "(no_upd)"}: ${msg}`);
+    for (const includeUpdatedAt of [true, false]) {
+      const payload = buildPayload(includeUpdatedAt);
+      const { error } = await authClient
+        .from("turnos_mensuales")
+        .upsert(payload, { onConflict: "cycle_code,date,shift" });
+      if (!error) return;
 
-        const isRlsOrPerm = msg.includes("row-level security") || msg.includes("permission") || code === "42501";
-        if (isRlsOrPerm) throw error;
+      const msg = String(error.message || "");
+      const code = error.code || "";
+      errorsSeen.push(`${includeUpdatedAt ? "with_ts" : "no_ts"}: ${msg}`);
 
-        if (code === "42P10" || msg.includes("no unique or exclusion constraint")) {
-          // Fallback: update existing or insert per row if table lacks composite unique constraint
-          let fallbackOk = true;
-          for (const row of payload) {
-            const cleanRow = Object.assign({}, row);
-            const { data: existing, error: selErr } = await authClient
+      const isRlsOrPerm = msg.includes("row-level security") || msg.includes("permission") || code === "42501";
+      if (isRlsOrPerm) throw error;
+
+      if (code === "42P10" || msg.includes("no unique or exclusion constraint")) {
+        let fallbackOk = true;
+        for (const row of payload) {
+          const { data: existing, error: selErr } = await authClient
+            .from("turnos_mensuales")
+            .select("id")
+            .eq("cycle_code", row.cycle_code)
+            .eq("date", row.date)
+            .eq("shift", row.shift)
+            .limit(1);
+          if (selErr) { fallbackOk = false; errorsSeen.push("sel: " + selErr.message); break; }
+          if (Array.isArray(existing) && existing.length > 0) {
+            const { error: updErr } = await authClient
               .from("turnos_mensuales")
-              .select("id")
-              .eq("cycle_code", cleanRow.cycle_code)
-              .eq("date", cleanRow.date)
-              .eq("shift", cleanRow.shift)
-              .limit(1);
-            if (selErr) { fallbackOk = false; errorsSeen.push("sel: " + selErr.message); break; }
-            if (Array.isArray(existing) && existing.length > 0) {
-              const { error: updErr } = await authClient
-                .from("turnos_mensuales")
-                .update(cleanRow)
-                .eq("id", existing[0].id);
-              if (updErr) { fallbackOk = false; errorsSeen.push("upd: " + updErr.message); break; }
-            } else {
-              const { error: insErr } = await authClient
-                .from("turnos_mensuales")
-                .insert([cleanRow]);
-              if (insErr) { fallbackOk = false; errorsSeen.push("ins: " + insErr.message); break; }
-            }
-          }
-          if (fallbackOk) {
-            turnosSchemaMode = mode;
-            return;
+              .update(row)
+              .eq("id", existing[0].id);
+            if (updErr) { fallbackOk = false; errorsSeen.push("upd: " + updErr.message); break; }
+          } else {
+            const { error: insErr } = await authClient
+              .from("turnos_mensuales")
+              .insert([row]);
+            if (insErr) { fallbackOk = false; errorsSeen.push("ins: " + insErr.message); break; }
           }
         }
-
-        const isMissingCol = msg.includes("schema cache") || msg.includes("column") || code === "PGRST204" || code === "42703";
-        if (!isMissingCol) break;
+        if (fallbackOk) return;
       }
+
+      // If a legacy/optional column (like fecha_inicio/fecha_fin/actualizado_en) caused a schema cache error, retry without optional cols
+      const isMissingCol = msg.includes("schema cache") || msg.includes("column") || code === "PGRST204" || code === "42703";
+      if (!isMissingCol) break;
     }
 
+    // Last-resort minimal payload matching the exact relational columns
+    const minimalPayload = toUpsert.map(c => ({
+      cycle_code: cycleCode,
+      date: c.date,
+      shift: c.shift,
+      brand_id: c.nextId,
+      updated_at: nowIso
+    }));
+    const { error: minErr } = await authClient
+      .from("turnos_mensuales")
+      .upsert(minimalPayload, { onConflict: "cycle_code,date,shift" });
+    if (!minErr) return;
+
     throw new Error(
-      "No se pudieron guardar los turnos en 'turnos_mensuales'. Revisa que exista la columna de empresa/emprendedor (brand_id o empresa_id) y el índice único (cycle_code, date, shift). Detalle: " +
-      errorsSeen.slice(-2).join(" | ")
+      "No se pudieron guardar los turnos en 'turnos_mensuales'. Detalle: " +
+      (errorsSeen.concat(["min: " + minErr.message]).slice(-2).join(" | "))
     );
   }
 
