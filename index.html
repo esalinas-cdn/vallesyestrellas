@@ -1222,25 +1222,32 @@
     if (!toUpsert.length) return;
 
     const cycleObj = state.cycles.find(c => c.code === cycleCode) || {};
-    const buildPayload = (includeUpdatedAt) => toUpsert.map(c => {
+    const buildPayload = (includeClaveMes, includeDates) => toUpsert.map(c => {
+      const claveMes = `${cycleCode}:${String(c.date || "").slice(0, 7)}`;
       const row = {
         cycle_code: cycleCode,
         date: c.date,
         shift: c.shift,
-        brand_id: c.nextId
+        brand_id: c.nextId,
+        updated_at: nowIso
       };
-      if (cycleObj.startDate) row.fecha_inicio = cycleObj.startDate;
-      if (cycleObj.endDate) row.fecha_fin = cycleObj.endDate;
-      if (includeUpdatedAt) {
-        row.updated_at = nowIso;
-        row.actualizado_en = nowIso;
+      if (includeClaveMes) row.clave_mes = claveMes;
+      if (includeDates) {
+        if (cycleObj.startDate) row.fecha_inicio = cycleObj.startDate;
+        if (cycleObj.endDate) row.fecha_fin = cycleObj.endDate;
       }
       return row;
     });
 
+    const variants = [
+      [true, true],
+      [true, false],
+      [false, false]
+    ];
+
     const errorsSeen = [];
-    for (const includeUpdatedAt of [true, false]) {
-      const payload = buildPayload(includeUpdatedAt);
+    for (const [incClave, incDates] of variants) {
+      const payload = buildPayload(incClave, incDates);
       const { error } = await authClient
         .from("turnos_mensuales")
         .upsert(payload, { onConflict: "cycle_code,date,shift" });
@@ -1248,7 +1255,7 @@
 
       const msg = String(error.message || "");
       const code = error.code || "";
-      errorsSeen.push(`${includeUpdatedAt ? "with_ts" : "no_ts"}: ${msg}`);
+      errorsSeen.push(`clave=${incClave}/dates=${incDates}: ${msg}`);
 
       const isRlsOrPerm = msg.includes("row-level security") || msg.includes("permission") || code === "42501";
       if (isRlsOrPerm) throw error;
@@ -1280,27 +1287,13 @@
         if (fallbackOk) return;
       }
 
-      // If a legacy/optional column (like fecha_inicio/fecha_fin/actualizado_en) caused a schema cache error, retry without optional cols
       const isMissingCol = msg.includes("schema cache") || msg.includes("column") || code === "PGRST204" || code === "42703";
       if (!isMissingCol) break;
     }
 
-    // Last-resort minimal payload matching the exact relational columns
-    const minimalPayload = toUpsert.map(c => ({
-      cycle_code: cycleCode,
-      date: c.date,
-      shift: c.shift,
-      brand_id: c.nextId,
-      updated_at: nowIso
-    }));
-    const { error: minErr } = await authClient
-      .from("turnos_mensuales")
-      .upsert(minimalPayload, { onConflict: "cycle_code,date,shift" });
-    if (!minErr) return;
-
     throw new Error(
       "No se pudieron guardar los turnos en 'turnos_mensuales'. Detalle: " +
-      (errorsSeen.concat(["min: " + minErr.message]).slice(-2).join(" | "))
+      errorsSeen.slice(-2).join(" | ")
     );
   }
 
