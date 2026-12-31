@@ -286,6 +286,7 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button class="btn btn-sm" id="btnDownloadIndex" type="button">Descargar index</button>
         <button class="btn btn-sm" id="btnAutoSaveToggle" type="button" aria-pressed="false">Auto-guardado: OFF</button>
         <button class="btn btn-sm" id="btnSyncNow" type="button">Sincronizar</button>
         <button class="btn btn-sm" id="btnSignOutAuth" type="button">Cerrar sesión</button>
@@ -1659,14 +1660,28 @@
       updateShiftDraftUI();
     }
 
+    const selectedMonthYm = (document.getElementById("shiftMonthFilter") && document.getElementById("shiftMonthFilter").value) || todayIso.slice(0, 7);
+    const nowDt = new Date();
+    const currentPeriod = nowDt.getHours() < 12 ? "AM" : "PM";
+    const isShiftDueByNow = (sh) => {
+      if (!sh || !sh.date) return false;
+      if (sh.date < todayIso) return true;
+      if (sh.date > todayIso) return false;
+      if (sh.shift === "AM") return true;
+      return currentPeriod === "PM";
+    };
+    const monthShifts = cycleShifts.filter(s => String(s.date || "").slice(0, 7) === selectedMonthYm);
+
     document.getElementById("shiftComplianceBody").innerHTML = brands.map(b => {
-      const assigned = cycleShifts.filter(s => s.brandId === b.id);
+      const assigned = monthShifts.filter(s => s.brandId === b.id);
+      const dueShifts = assigned.filter(isShiftDueByNow);
       const amC = assigned.filter(s => s.shift === "AM").length;
       const pmC = assigned.filter(s => s.shift === "PM").length;
-      const done = assigned.filter(sh => cycleSales.some(sl => sl.brandId === b.id && sl.date === sh.date && sl.shift === sh.shift)).length;
-      const pct = assigned.length ? Math.round((done / assigned.length) * 100) : 0;
-      return `<tr><td><strong>${b.name}</strong></td><td><span class="badge badge-rubro">${b.rubro}</span></td><td class="num">${assigned.length}</td><td class="num">${amC} / ${pmC}</td><td class="num">${done}</td><td class="num"><strong>${pct}%</strong></td></tr>`;
-    }).join("") || `<tr><td colspan="6" class="muted">Sin datos de cumplimiento.</td></tr>`;
+      const attended = dueShifts.length;
+      const pct = assigned.length ? Math.min(100, Math.round((attended / assigned.length) * 100)) : 0;
+      const doneLabel = assigned.length ? `${attended} / ${assigned.length}` : "0";
+      return `<tr><td><strong>${b.name}</strong></td><td><span class="badge badge-rubro">${b.rubro}</span></td><td class="num">${assigned.length}</td><td class="num">${amC} / ${pmC}</td><td class="num">${doneLabel}</td><td class="num"><strong>${pct}%</strong></td></tr>`;
+    }).join("") || `<tr><td colspan="6" class="muted">Sin datos de cumplimiento para ${selectedMonthYm}.</td></tr>`;
 
     const anCycleSel = document.getElementById("analyticsCycleSelect");
     const prevAnC = anCycleSel.value;
@@ -2371,6 +2386,20 @@ Rubro con menos ventas: ${lowRubro}`;
     e.target.reset();
     toast("Emprendedor agregado");
     renderAll();
+  });
+
+  document.getElementById("btnDownloadIndex").addEventListener("click", () => {
+    const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+    const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "index.html";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast("Archivo index.html descargado");
   });
 
   document.getElementById("btnSyncNow").addEventListener("click", () => syncFromSupabase(state.activeCycleCode));
