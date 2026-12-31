@@ -225,6 +225,16 @@
   .trend-svg { width: 100%; min-width: 520px; height: 220px; display: block; }
   .trend-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
   .trend-meta strong { color: var(--text); }
+  .heatmap-wrap { width: 100%; overflow-x: auto; }
+  .heatmap-table { width: 100%; border-collapse: separate; border-spacing: 6px; background: transparent; min-width: 640px; }
+  .heatmap-table th { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; text-align: center; font-size: 12px; }
+  .heatmap-table td.hm-label { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; font-weight: 700; font-size: 12.5px; text-align: center; width: 78px; }
+  .heatmap-cell { border: 1px solid rgba(15, 23, 42, 0.1); border-radius: 10px; padding: 10px 8px; text-align: center; transition: transform 0.15s ease; }
+  .heatmap-cell:hover { transform: translateY(-1px); }
+  .heatmap-val { font-weight: 800; font-size: 13px; color: #0f172a; }
+  .heatmap-sub { font-size: 11px; color: #334155; margin-top: 2px; }
+  .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .pagination-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   @media print {
     .topbar, .nav-bar, .toast, .modal-backdrop { display: none !important; }
     body { background: #fff; }
@@ -348,6 +358,7 @@
         <div class="table-wrap">
           <table><thead><tr><th>Fecha</th><th>Jornada</th><th>Emprendedor</th><th>Rubro</th><th>Nota</th><th class="num">Tickets</th><th class="num">Monto</th><th>Acción</th></tr></thead><tbody id="salesTableBody"></tbody></table>
         </div>
+        <div class="pagination-bar" id="salesPaginationBar"></div>
       </div>
     </section>
 
@@ -443,6 +454,17 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" id="topSellerBreakdownBadges"></div>
         </div>
         <div id="topSellerBarsContainer" class="mt-3"></div>
+      </div>
+
+      <div class="card mt-4">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Heatmap de Ventas (Día de la Semana × Jornada AM/PM)</h3>
+            <p class="card-desc">Intensidad de facturación y tickets acumulados según el ciclo y rango de fechas filtrados.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" id="heatmapBadges"></div>
+        </div>
+        <div class="heatmap-wrap mt-3" id="weekdayShiftHeatmapContainer"></div>
       </div>
 
       <div class="grid-2 mt-4">
@@ -929,6 +951,9 @@
   let shiftEditMode = false;
   let shiftDraftMap = null; // Map("YYYY-MM-DD|AM" -> brandIdOrEmpty)
   let shiftDraftBaseMap = null; // Snapshot of original map when entering edit mode
+  let salesPage = 1;
+  const SALES_PAGE_SIZE = 50;
+  let lastSalesFilterKey = "";
 
   function shiftKeyOf(dateIso, period) {
     return `${dateIso}|${period}`;
@@ -1582,9 +1607,19 @@
 
     const fBrand = fBrandSel.value;
     const fShift = document.getElementById("posFilterShift").value;
+    const salesFilterKey = `${activeCode}|${fBrand}|${fShift}|${cycleSales.length}`;
+    if (salesFilterKey !== lastSalesFilterKey) {
+      salesPage = 1;
+      lastSalesFilterKey = salesFilterKey;
+    }
     const filteredPosSales = cycleSales.filter(s => (!fBrand || s.brandId === fBrand) && (!fShift || s.shift === fShift));
+    const totalSalesPages = Math.max(1, Math.ceil(filteredPosSales.length / SALES_PAGE_SIZE));
+    if (salesPage > totalSalesPages) salesPage = totalSalesPages;
+    const pageStart = (salesPage - 1) * SALES_PAGE_SIZE;
+    const pageEnd = Math.min(filteredPosSales.length, pageStart + SALES_PAGE_SIZE);
+    const pagedPosSales = filteredPosSales.slice(pageStart, pageEnd);
 
-    document.getElementById("salesTableBody").innerHTML = filteredPosSales.map(s => {
+    document.getElementById("salesTableBody").innerHTML = pagedPosSales.map(s => {
       const b = brandById(s.brandId);
       const actionsHtml = canWriteOperational()
         ? `<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" data-edit-sale="${s.id}">Editar</button><button type="button" class="btn btn-sm btn-danger-soft" data-del-sale="${s.id}">Eliminar</button></div>`
@@ -1609,6 +1644,36 @@
         openConfirmDeleteSaleModal(sale);
       });
     });
+
+    const pagEl = document.getElementById("salesPaginationBar");
+    if (pagEl) {
+      if (!filteredPosSales.length) {
+        pagEl.innerHTML = `<span>0 registros</span>`;
+      } else {
+        const startIdx = Math.max(1, salesPage - 2);
+        const endIdx = Math.min(totalSalesPages, salesPage + 2);
+        const pageButtons = [];
+        for (let p = startIdx; p <= endIdx; p++) {
+          pageButtons.push(`<button type="button" class="btn btn-sm ${p === salesPage ? "btn-primary" : ""}" data-sales-page="${p}">${p}</button>`);
+        }
+        pagEl.innerHTML =
+          `<span>Mostrando <strong>${pageStart + 1}–${pageEnd}</strong> de <strong>${filteredPosSales.length}</strong> registros (máx. ${SALES_PAGE_SIZE} por página · Página ${salesPage} de ${totalSalesPages})</span>` +
+          `<div class="pagination-btns">` +
+            `<button type="button" class="btn btn-sm" data-sales-page="${Math.max(1, salesPage - 1)}" ${salesPage <= 1 ? "disabled" : ""}>Anterior</button>` +
+            pageButtons.join("") +
+            `<button type="button" class="btn btn-sm" data-sales-page="${Math.min(totalSalesPages, salesPage + 1)}" ${salesPage >= totalSalesPages ? "disabled" : ""}>Siguiente</button>` +
+          `</div>`;
+        pagEl.querySelectorAll("[data-sales-page]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const nextP = Number(btn.dataset.salesPage || 1);
+            if (nextP >= 1 && nextP <= totalSalesPages && nextP !== salesPage) {
+              salesPage = nextP;
+              renderAll();
+            }
+          });
+        });
+      }
+    }
 
     if (activeCycle) {
       document.getElementById("shiftModeSelect").value = activeCycle.mode || "half_day";
@@ -1943,7 +2008,76 @@
       }
     }
 
-    document.getElementById("analyticsBody").innerHTML = brandTotals.map(x =>
+    const hmContainer = document.getElementById("weekdayShiftHeatmapContainer");
+    const hmBadges = document.getElementById("heatmapBadges");
+    if (hmContainer && hmBadges) {
+      const dayOrder = [1, 2, 3, 4, 5, 6, 0]; // Lun..Dom
+      const dayNames = { 1: "Lun", 2: "Mar", 3: "Mié", 4: "Jue", 5: "Vie", 6: "Sáb", 0: "Dom" };
+      const shiftsOrder = ["AM", "PM"];
+      const matrix = {};
+      dayOrder.forEach(d => {
+        matrix[d] = { AM: { amount: 0, tickets: 0, count: 0 }, PM: { amount: 0, tickets: 0, count: 0 } };
+      });
+      anSales.forEach(s => {
+        if (!s.date) return;
+        const dt = parseISO(s.date);
+        const dow = dt.getDay();
+        const sh = s.shift === "PM" ? "PM" : "AM";
+        if (!matrix[dow]) return;
+        matrix[dow][sh].amount += Number(s.amount || 0);
+        matrix[dow][sh].tickets += Math.max(1, Number(s.tickets || 1));
+        matrix[dow][sh].count += 1;
+      });
+
+      let maxCell = 0;
+      let bestSlot = null;
+      dayOrder.forEach(d => {
+        shiftsOrder.forEach(sh => {
+          const val = matrix[d][sh].amount;
+          if (val > maxCell) {
+            maxCell = val;
+            bestSlot = { day: dayNames[d], shift: sh, amount: val, tickets: matrix[d][sh].tickets };
+          }
+        });
+      });
+
+      if (!anSales.length || maxCell <= 0) {
+        hmBadges.innerHTML = `<span class="badge badge-rubro">Sin ventas en el filtro</span>`;
+        hmContainer.innerHTML = `<p class="muted" style="font-size:12.5px;">No hay datos suficientes para construir el heatmap.</p>`;
+      } else {
+        hmBadges.innerHTML =
+          `<span class="badge badge-ok">Pico: ${escapeHtml(bestSlot.day)} ${bestSlot.shift} (${money(bestSlot.amount)})</span>` +
+          `<span class="badge badge-rubro">${bestSlot.tickets} tickets</span>`;
+
+        const headCells = dayOrder.map(d => `<th>${dayNames[d]}</th>`).join("") + `<th>Total Jornada</th>`;
+        const rowsHtml = shiftsOrder.map(sh => {
+          let rowSum = 0;
+          let rowTix = 0;
+          const cells = dayOrder.map(d => {
+            const cell = matrix[d][sh];
+            rowSum += cell.amount;
+            rowTix += cell.tickets;
+            const ratio = maxCell > 0 ? cell.amount / maxCell : 0;
+            const alpha = cell.amount > 0 ? (0.10 + ratio * 0.62).toFixed(2) : "0.03";
+            const bg = cell.amount > 0 ? `rgba(15, 118, 110, ${alpha})` : "#f8fafc";
+            const pct = anTotal > 0 ? Math.round((cell.amount / anTotal) * 100) : 0;
+            return `<td><div class="heatmap-cell" style="background:${bg};" title="${dayNames[d]} ${sh}: ${money(cell.amount)} (${cell.tickets} tickets · ${pct}%)">
+              <div class="heatmap-val">${money(cell.amount)}</div>
+              <div class="heatmap-sub">${cell.tickets} tix · ${pct}%</div>
+            </div></td>`;
+          }).join("");
+          const rowPct = anTotal > 0 ? Math.round((rowSum / anTotal) * 100) : 0;
+          return `<tr><td class="hm-label">${sh}</td>${cells}<td><div class="heatmap-cell" style="background:#f1f5f9;">
+            <div class="heatmap-val">${money(rowSum)}</div>
+            <div class="heatmap-sub">${rowTix} tix · ${rowPct}%</div>
+          </div></td></tr>`;
+        }).join("");
+
+        hmContainer.innerHTML = `<table class="heatmap-table"><thead><tr><th>Jornada</th>${headCells}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
+      }
+    }
+
+        document.getElementById("analyticsBody").innerHTML = brandTotals.map(x =>
       `<tr><td><strong>${x.brand.name}</strong></td><td><span class="badge badge-rubro">${x.brand.rubro}</span></td><td class="num"><strong>${money(x.sum)}</strong></td><td class="num">${money(x.tix ? x.sum / x.tix : 0)}</td></tr>`
     ).join("") || `<tr><td colspan="4" class="muted">Sin datos.</td></tr>`;
 
@@ -2525,8 +2659,8 @@ Rubro con menos ventas: ${lowRubro}`;
     });
   });
 
-  document.getElementById("posFilterBrand").addEventListener("change", renderAll);
-  document.getElementById("posFilterShift").addEventListener("change", renderAll);
+  document.getElementById("posFilterBrand").addEventListener("change", () => { salesPage = 1; renderAll(); });
+  document.getElementById("posFilterShift").addEventListener("change", () => { salesPage = 1; renderAll(); });
   document.getElementById("shiftMonthFilter").addEventListener("change", renderAll);
   document.getElementById("btnAddHoliday").addEventListener("click", async () => {
     if (!canWriteOperational()) return;
