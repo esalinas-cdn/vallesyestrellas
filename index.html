@@ -308,7 +308,7 @@
         <div class="kpi"><div class="kpi-label">Ventas del Ciclo</div><div class="kpi-value" id="kpiCycleSales">$0</div><div class="kpi-sub" id="kpiCycleTxCount">0 registros</div></div>
         <div class="kpi"><div class="kpi-label">Ventas Hoy</div><div class="kpi-value" id="kpiTodaySales">$0</div><div class="kpi-sub" id="kpiTodayBreakdown">AM: $0 · PM: $0</div></div>
         <div class="kpi"><div class="kpi-label">Emprendedores</div><div class="kpi-value" id="kpiActiveBrands">0</div><div class="kpi-sub" id="kpiLeaderName">Líder: —</div></div>
-        <div class="kpi"><div class="kpi-label">Estado de Turnos</div><div class="kpi-value" id="kpiShiftStatus" style="font-size:17px;">Turnos validados</div><div class="kpi-sub" id="kpiPendingShiftsSub">0 pendientes</div></div>
+        <div class="kpi"><div class="kpi-label">Ticket Promedio Ciclo</div><div class="kpi-value" id="kpiShiftStatus" style="font-size:17px;">$0</div><div class="kpi-sub" id="kpiPendingShiftsSub">Máx: $0 · Mín: $0</div></div>
       </div>
 
       <div class="grid-2 mt-4">
@@ -1532,8 +1532,13 @@
 
     const cycleShifts = state.shifts.filter(s => s.cycleCode === activeCode);
     const pending = [];
-    document.getElementById("kpiShiftStatus").textContent = shiftEditMode ? "Editando borrador" : "Turnos validados";
-    document.getElementById("kpiPendingShiftsSub").textContent = "0 pendientes";
+    const totalTicketsCycle = cycleSales.reduce((a, s) => a + Math.max(1, Number(s.tickets || 1)), 0);
+    const avgTicketCycle = totalTicketsCycle ? Math.round(total / totalTicketsCycle) : 0;
+    const amountsCycle = cycleSales.map(s => Number(s.amount || 0)).filter(n => !Number.isNaN(n));
+    const maxSaleCycle = amountsCycle.length ? Math.max(...amountsCycle) : 0;
+    const minSaleCycle = amountsCycle.length ? Math.min(...amountsCycle) : 0;
+    document.getElementById("kpiShiftStatus").textContent = money(avgTicketCycle);
+    document.getElementById("kpiPendingShiftsSub").textContent = `Máx: ${money(maxSaleCycle)} · Mín: ${money(minSaleCycle)}`;
     const pBadge = document.getElementById("pendingBadgeCount");
     pBadge.style.display = "none";
     pBadge.textContent = "0";
@@ -1549,8 +1554,12 @@
     fBrandSel.innerHTML = `<option value="">Todos los emprendedores</option>` + brands.map(b => `<option value="${b.id}">${b.name}</option>`).join("");
     if (brands.some(b => b.id === prevFBrand)) fBrandSel.value = prevFBrand;
 
-    document.getElementById("posBrandRosterBody").innerHTML = brands.map((b, i) => {
+    const rosterRows = brands.map((b, i) => {
       const sum = cycleSales.filter(s => s.brandId === b.id).reduce((a, x) => a + Number(x.amount || 0), 0);
+      return { brand: b, colorIdx: i, sum };
+    }).sort((a, b) => b.sum - a.sum || String(a.brand.name || "").localeCompare(String(b.brand.name || "")));
+
+    document.getElementById("posBrandRosterBody").innerHTML = rosterRows.map(({ brand: b, colorIdx: i, sum }) => {
       return `<tr><td><span class="badge" style="background:${PASTELS[i % PASTELS.length]};color:#0f172a;">${b.name}</span> ${b.isLeader ? '<span class="badge badge-leader">★</span>' : ''}</td><td><span class="badge badge-rubro">${b.rubro}</span></td><td class="num"><strong>${money(sum)}</strong></td></tr>`;
     }).join("") || `<tr><td colspan="3" class="muted">Sin emprendedores registrados en este ciclo.</td></tr>`;
 
