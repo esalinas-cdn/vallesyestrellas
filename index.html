@@ -742,6 +742,170 @@
     console.warn("Supabase client error:", e);
   }
 
+
+  let state = {
+    activeCycleCode: "CICLO-DIC26-MAR27",
+    cycles: [
+      {
+        code: "CICLO-DIC26-MAR27",
+        startDate: "2026-12-01",
+        endDate: "2027-03-31",
+        status: "Activo",
+        mode: "half_day",
+        holidays: [],
+        isActive: true
+      }
+    ],
+    brands: [],
+    sales: [],
+    shifts: []
+  };
+
+  let autoSaveEnabled = false;
+  try { autoSaveEnabled = localStorage.getItem(AUTO_SAVE_KEY) === "1"; } catch (e) {}
+  let autoSaveTimer = null;
+  let syncInFlight = false;
+
+  function toISO(d) {
+    const dt = d instanceof Date ? d : new Date(d);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const day = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function parseISO(iso) {
+    if (!iso || typeof iso !== "string") return new Date();
+    const parts = iso.split("-").map(Number);
+    if (parts.length !== 3) return new Date(iso);
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+
+  function money(n) {
+    const num = Number(n || 0);
+    try {
+      return new Intl.NumberFormat("es-CL", {
+        style: "currency",
+        currency: "CLP",
+        maximumFractionDigits: 0
+      }).format(num);
+    } catch (e) {
+      return "$" + Math.round(num).toLocaleString("es-CL");
+    }
+  }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2800);
+  }
+
+  function setSyncPill(text, mode) {
+    const el = document.getElementById("headerSyncBadge");
+    if (!el) return;
+    el.textContent = text;
+    el.className = "pill " + (mode || "warn");
+  }
+
+  function isAdmin() {
+    return authRole === "admin";
+  }
+
+  function canWriteOperational() {
+    return authRole === "admin" || authRole === "lider";
+  }
+
+  function canDeleteSales() {
+    return authRole === "admin" || authRole === "lider";
+  }
+
+  function getCycleBrands(cycleCode) {
+    return state.brands.filter(b => b.cycleCode === cycleCode);
+  }
+
+  function brandById(id) {
+    const found = state.brands.find(b => String(b.id) === String(id));
+    if (found) return found;
+    return { id: id || "", name: id || "Sin asignar", rubro: "General", isLeader: false };
+  }
+
+  function resolveBrandId(cycleCode, rawVal) {
+    if (!rawVal) return "";
+    const brands = getCycleBrands(cycleCode);
+    const byId = brands.find(b => String(b.id) === String(rawVal));
+    if (byId) return byId.id;
+    const norm = String(rawVal).trim().toLowerCase();
+    const byName = brands.find(b => String(b.name).trim().toLowerCase() === norm);
+    return byName ? byName.id : String(rawVal);
+  }
+
+  function saveLocalBackup() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn("Local backup error:", e);
+    }
+  }
+
+  function loadLocalBackup() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        state = Object.assign({
+          activeCycleCode: "CICLO-DIC26-MAR27",
+          cycles: [],
+          brands: [],
+          sales: [],
+          shifts: []
+        }, parsed);
+        if (!Array.isArray(state.cycles) || !state.cycles.length) {
+          state.cycles = [{
+            code: state.activeCycleCode || "CICLO-DIC26-MAR27",
+            startDate: "2026-12-01",
+            endDate: "2027-03-31",
+            status: "Activo",
+            mode: "half_day",
+            holidays: [],
+            isActive: true
+          }];
+        }
+      }
+    } catch (e) {
+      console.warn("Local restore error:", e);
+    }
+  }
+
+  function clearSessionState() {
+    shiftEditMode = false;
+    shiftDraftMap = null;
+    shiftDraftBaseMap = null;
+    closeShiftPickerDropdown();
+  }
+
+  async function upsertShiftsCloud(shiftsArr) {
+    if (!authClient || !authUser || !canWriteOperational() || !Array.isArray(shiftsArr) || !shiftsArr.length) return;
+    const grouped = new Map();
+    shiftsArr.forEach(s => {
+      const code = s.cycleCode || state.activeCycleCode;
+      if (!grouped.has(code)) grouped.set(code, []);
+      grouped.get(code).push({
+        date: s.date,
+        shift: s.shift,
+        prevId: "",
+        nextId: s.brandId || ""
+      });
+    });
+    for (const [code, changes] of grouped.entries()) {
+      await saveShiftChangesToCloud(code, changes);
+    }
+  }
+
+  loadLocalBackup();
   let authUser = null;
   let authRole = "guest";
   let shiftEditMode = false;
@@ -1141,7 +1305,7 @@
       calHint.textContent = writeAllowed
         ? (shiftEditMode
             ? "Modo edición activo: haz clic en AM o PM para asignar empresa o vaciar el turno."
-            : "Modo lectura: haz clic en "Editar turnos" para modificar el calendario.")
+            : 'Modo lectura: haz clic en "Editar turnos" para modificar el calendario.')
         : "Modo lectura (Lector): solo consulta de turnos asignados.";
     }
   }
