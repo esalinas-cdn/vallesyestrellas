@@ -1201,6 +1201,14 @@
 
   let turnosSchemaMode = null;
 
+  function formatMonthLabelEs(ym) {
+    const parts = String(ym || "").split("-").map(Number);
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return String(ym || "");
+    const dt = new Date(parts[0], parts[1] - 1, 1);
+    const label = dt.toLocaleDateString("es-CL", { month: "long", year: "numeric" });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }
+
   async function saveShiftChangesToCloud(cycleCode, changes) {
     if (!authClient || !authUser || !canWriteOperational()) return;
     const nowIso = new Date().toISOString();
@@ -1222,32 +1230,39 @@
     if (!toUpsert.length) return;
 
     const cycleObj = state.cycles.find(c => c.code === cycleCode) || {};
-    const buildPayload = (includeClaveMes, includeDates) => toUpsert.map(c => {
-      const claveMes = `${cycleCode}:${String(c.date || "").slice(0, 7)}`;
+    const optionalCols = new Set(["fecha_inicio", "fecha_fin", "clave_mes", "etiqueta_mes", "updated_at", "actualizado_en"]);
+
+    const buildRow = (c, includeUpdatedAt) => {
+      const ym = String(c.date || "").slice(0, 7);
       const row = {
         cycle_code: cycleCode,
         date: c.date,
         shift: c.shift,
-        brand_id: c.nextId,
-        updated_at: nowIso
+        brand_id: c.nextId
       };
-      if (includeClaveMes) row.clave_mes = claveMes;
-      if (includeDates) {
-        if (cycleObj.startDate) row.fecha_inicio = cycleObj.startDate;
-        if (cycleObj.endDate) row.fecha_fin = cycleObj.endDate;
+      if (!optionalCols.has("clave_mes")) row.clave_mes = `${cycleCode}:${ym}`;
+      if (!optionalCols.has("etiqueta_mes")) row.etiqueta_mes = formatMonthLabelEs(ym);
+      if (!optionalCols.has("fecha_inicio") && cycleObj.startDate) row.fecha_inicio = cycleObj.startDate;
+      if (!optionalCols.has("fecha_fin") && cycleObj.endDate) row.fecha_fin = cycleObj.endDate;
+      if (includeUpdatedAt) {
+        if (!optionalCols.has("updated_at")) row.updated_at = nowIso;
+        if (!optionalCols.has("actualizado_en")) row.actualizado_en = nowIso;
       }
       return row;
-    });
+    };
 
-    const variants = [
-      [true, true],
-      [true, false],
-      [false, false]
-    ];
+    const extractMissingCol = (msg) => {
+      const m1 = msg.match(/Could not find the '([^']+)' column/i);
+      if (m1 && m1[1]) return m1[1];
+      const m2 = msg.match(/column "([^"]+)" of relation/i);
+      if (m2 && m2[1]) return m2[1];
+      return null;
+    };
 
     const errorsSeen = [];
-    for (const [incClave, incDates] of variants) {
-      const payload = buildPayload(incClave, incDates);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const includeUpdatedAt = attempt < 4;
+      const payload = toUpsert.map(c => buildRow(c, includeUpdatedAt));
       const { error } = await authClient
         .from("turnos_mensuales")
         .upsert(payload, { onConflict: "cycle_code,date,shift" });
@@ -1255,7 +1270,7 @@
 
       const msg = String(error.message || "");
       const code = error.code || "";
-      errorsSeen.push(`clave=${incClave}/dates=${incDates}: ${msg}`);
+      errorsSeen.push(`try${attempt}: ${msg}`);
 
       const isRlsOrPerm = msg.includes("row-level security") || msg.includes("permission") || code === "42501";
       if (isRlsOrPerm) throw error;
@@ -1287,8 +1302,20 @@
         if (fallbackOk) return;
       }
 
-      const isMissingCol = msg.includes("schema cache") || msg.includes("column") || code === "PGRST204" || code === "42703";
-      if (!isMissingCol) break;
+      const missingCol = extractMissingCol(msg);
+      if (missingCol && !optionalCols.has(missingCol)) {
+        optionalCols.add(missingCol);
+        continue;
+      }
+
+      if (msg.includes("null value in column") && msg.includes("clave_mes")) {
+        optionalCols.delete("clave_mes");
+        continue;
+      }
+      if (msg.includes("null value in column") && msg.includes("etiqueta_mes")) {
+        optionalCols.delete("etiqueta_mes");
+        continue;
+      }
     }
 
     throw new Error(
