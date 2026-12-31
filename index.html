@@ -1250,6 +1250,8 @@
     const cycleObj = state.cycles.find(c => c.code === cycleCode) || {};
     const missingCols = new Set();
     const forcedNotNullCols = new Set(["clave_mes", "etiqueta_mes"]);
+    let conflictTarget = "cycle_code,date,shift";
+    let useClaveMesConflict = false;
 
     const buildRow = (c, includeUpdatedAt) => {
       const ym = String(c.date || "").slice(0, 7);
@@ -1260,7 +1262,9 @@
         shift: c.shift,
         brand_id: c.nextId
       };
-      if (!missingCols.has("clave_mes")) row.clave_mes = `${cycleCode}:${ym}`;
+      if (!missingCols.has("clave_mes")) {
+        row.clave_mes = useClaveMesConflict ? `${cycleCode}:${ym}` : `${cycleCode}:${ym}:${c.date}:${c.shift}`;
+      }
       if (!missingCols.has("etiqueta_mes")) row.etiqueta_mes = formatMonthLabelEs(ym);
       if (!missingCols.has("fecha_inicio")) row.fecha_inicio = bounds.start;
       if (!missingCols.has("fecha_fin")) row.fecha_fin = bounds.end;
@@ -1285,12 +1289,12 @@
     };
 
     const errorsSeen = [];
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const includeUpdatedAt = attempt < 5;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const includeUpdatedAt = attempt < 3;
       const payload = toUpsert.map(c => buildRow(c, includeUpdatedAt));
       const { error } = await authClient
         .from("turnos_mensuales")
-        .upsert(payload, { onConflict: "cycle_code,date,shift" });
+        .upsert(payload, { onConflict: conflictTarget });
       if (!error) return;
 
       const msg = String(error.message || "");
@@ -1299,6 +1303,45 @@
 
       const isRlsOrPerm = msg.includes("row-level security") || msg.includes("permission") || code === "42501";
       if (isRlsOrPerm) throw error;
+
+      const isDuplicateClaveMes =
+        msg.includes("turnos_mensuales_clave_mes_key") ||
+        (code === "23505" && msg.includes("clave_mes"));
+
+      if (isDuplicateClaveMes) {
+        if (!useClaveMesConflict) {
+          useClaveMesConflict = true;
+          conflictTarget = "clave_mes";
+          continue;
+        }
+        // Si la tabla tiene UNIQUE(clave_mes) por mes, consolidamos 1 fila por mes y reintentamos
+        const byMonth = new Map();
+        for (const c of toUpsert) {
+          const ym = String(c.date || "").slice(0, 7);
+          const bounds = getMonthBoundsIso(ym, cycleObj);
+          const key = `${cycleCode}:${ym}`;
+          const existing = byMonth.get(key) || {
+            cycle_code: cycleCode,
+            clave_mes: key,
+            etiqueta_mes: formatMonthLabelEs(ym),
+            fecha_inicio: bounds.start,
+            fecha_fin: bounds.end,
+            date: c.date,
+            shift: c.shift,
+            brand_id: c.nextId,
+            datos_turnos: {}
+          };
+          existing.datos_turnos[c.date] = existing.datos_turnos[c.date] || {};
+          existing.datos_turnos[c.date][c.shift] = c.nextId;
+          byMonth.set(key, existing);
+        }
+        const monthRows = Array.from(byMonth.values());
+        const { error: mErr } = await authClient
+          .from("turnos_mensuales")
+          .upsert(monthRows, { onConflict: "clave_mes" });
+        if (!mErr) return;
+        errorsSeen.push(`month-upsert: ${mErr.message}`);
+      }
 
       if (code === "42P10" || msg.includes("no unique or exclusion constraint")) {
         let fallbackOk = true;
