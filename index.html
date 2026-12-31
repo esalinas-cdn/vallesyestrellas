@@ -1209,6 +1209,24 @@
     return label.charAt(0).toUpperCase() + label.slice(1);
   }
 
+  function getMonthBoundsIso(ym, cycleObj) {
+    const parts = String(ym || "").split("-").map(Number);
+    let mStart = "";
+    let mEnd = "";
+    if (parts.length === 2 && parts[0] && parts[1]) {
+      const first = new Date(parts[0], parts[1] - 1, 1);
+      const last = new Date(parts[0], parts[1], 0);
+      mStart = toISO(first);
+      mEnd = toISO(last);
+    }
+    if (cycleObj && cycleObj.startDate && mStart && cycleObj.startDate > mStart) mStart = cycleObj.startDate;
+    if (cycleObj && cycleObj.endDate && mEnd && cycleObj.endDate < mEnd) mEnd = cycleObj.endDate;
+    return {
+      start: mStart || (cycleObj && cycleObj.startDate) || "2026-12-01",
+      end: mEnd || (cycleObj && cycleObj.endDate) || "2027-03-31"
+    };
+  }
+
   async function saveShiftChangesToCloud(cycleCode, changes) {
     if (!authClient || !authUser || !canWriteOperational()) return;
     const nowIso = new Date().toISOString();
@@ -1230,23 +1248,25 @@
     if (!toUpsert.length) return;
 
     const cycleObj = state.cycles.find(c => c.code === cycleCode) || {};
-    const optionalCols = new Set(["fecha_inicio", "fecha_fin", "clave_mes", "etiqueta_mes", "updated_at", "actualizado_en"]);
+    const missingCols = new Set();
+    const forcedNotNullCols = new Set(["clave_mes", "etiqueta_mes"]);
 
     const buildRow = (c, includeUpdatedAt) => {
       const ym = String(c.date || "").slice(0, 7);
+      const bounds = getMonthBoundsIso(ym, cycleObj);
       const row = {
         cycle_code: cycleCode,
         date: c.date,
         shift: c.shift,
         brand_id: c.nextId
       };
-      if (!optionalCols.has("clave_mes")) row.clave_mes = `${cycleCode}:${ym}`;
-      if (!optionalCols.has("etiqueta_mes")) row.etiqueta_mes = formatMonthLabelEs(ym);
-      if (!optionalCols.has("fecha_inicio") && cycleObj.startDate) row.fecha_inicio = cycleObj.startDate;
-      if (!optionalCols.has("fecha_fin") && cycleObj.endDate) row.fecha_fin = cycleObj.endDate;
+      if (!missingCols.has("clave_mes")) row.clave_mes = `${cycleCode}:${ym}`;
+      if (!missingCols.has("etiqueta_mes")) row.etiqueta_mes = formatMonthLabelEs(ym);
+      if (!missingCols.has("fecha_inicio")) row.fecha_inicio = bounds.start;
+      if (!missingCols.has("fecha_fin")) row.fecha_fin = bounds.end;
       if (includeUpdatedAt) {
-        if (!optionalCols.has("updated_at")) row.updated_at = nowIso;
-        if (!optionalCols.has("actualizado_en")) row.actualizado_en = nowIso;
+        if (!missingCols.has("updated_at")) row.updated_at = nowIso;
+        if (!missingCols.has("actualizado_en")) row.actualizado_en = nowIso;
       }
       return row;
     };
@@ -1259,9 +1279,14 @@
       return null;
     };
 
+    const extractNotNullCol = (msg) => {
+      const m = msg.match(/null value in column "([^"]+)" of relation/i);
+      return m && m[1] ? m[1] : null;
+    };
+
     const errorsSeen = [];
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const includeUpdatedAt = attempt < 4;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const includeUpdatedAt = attempt < 5;
       const payload = toUpsert.map(c => buildRow(c, includeUpdatedAt));
       const { error } = await authClient
         .from("turnos_mensuales")
@@ -1303,17 +1328,21 @@
       }
 
       const missingCol = extractMissingCol(msg);
-      if (missingCol && !optionalCols.has(missingCol)) {
-        optionalCols.add(missingCol);
-        continue;
+      if (missingCol) {
+        if (forcedNotNullCols.has(missingCol)) {
+          errorsSeen.push(`schema-mismatch:${missingCol}`);
+          break;
+        }
+        if (!missingCols.has(missingCol)) {
+          missingCols.add(missingCol);
+          continue;
+        }
       }
 
-      if (msg.includes("null value in column") && msg.includes("clave_mes")) {
-        optionalCols.delete("clave_mes");
-        continue;
-      }
-      if (msg.includes("null value in column") && msg.includes("etiqueta_mes")) {
-        optionalCols.delete("etiqueta_mes");
+      const notNullCol = extractNotNullCol(msg);
+      if (notNullCol) {
+        forcedNotNullCols.add(notNullCol);
+        missingCols.delete(notNullCol);
         continue;
       }
     }
